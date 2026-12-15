@@ -18,6 +18,8 @@ import {
   lookupSiteIssues,
 } from "../api/siteIssueCheckApi";
 import HighUtilizationTable from "../components/siteIssue/HighUtilizationTable";
+import ProtectionTrackerTable from "../components/siteIssue/ProtectionTrackerTable";
+import RslTrackerTable from "../components/siteIssue/RslTrackerTable";
 import { useAuth } from "../context/AuthContext";
 
 function formatShortDateTime(iso) {
@@ -51,7 +53,7 @@ function getVerdictStyles(verdict) {
         badge: "bg-emerald-600 text-white",
         icon: CheckCircle2,
         title: "NO ACTIVE ISSUE",
-        subtitle: "Site found in database with no active tickets or high-utilization alerts.",
+        subtitle: "Site found in database with no active tickets, protection faults, or alerts.",
       };
     default:
       return {
@@ -59,7 +61,7 @@ function getVerdictStyles(verdict) {
         badge: "bg-slate-600 text-white",
         icon: HelpCircle,
         title: "SITE NOT FOUND",
-        subtitle: "No matching records found in any of the 3 imported MW trackers.",
+        subtitle: "No matching records found in any of the 4 imported MW trackers.",
       };
   }
 }
@@ -76,6 +78,7 @@ export default function SiteIssueCheckPage() {
 
   const [showClosedIssues, setShowClosedIssues] = useState(false);
   const [showClosedRsl, setShowClosedRsl] = useState(false);
+  const [showWorkingProt, setShowWorkingProt] = useState(false);
 
   const [dbStatus, setDbStatus] = useState(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
@@ -109,6 +112,7 @@ export default function SiteIssueCheckPage() {
       setSearchError("");
       setShowClosedIssues(false);
       setShowClosedRsl(false);
+      setShowWorkingProt(false);
       const data = await lookupSiteIssues(cleaned);
       setResult(data);
     } catch (err) {
@@ -136,7 +140,7 @@ export default function SiteIssueCheckPage() {
               MW Site Issue Checker
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Type a Site ID to check MW Issue Tracker, RSL Tracker, and High Utilization Tracker in one click.
+              Type a Site ID to check Issue Tracker, RSL Tracker, High Utilization, and MW Protection Tracker in one click.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -198,25 +202,32 @@ export default function SiteIssueCheckPage() {
             Database:
           </span>
           <span>
-            Issue Tracker:{" "}
+            Issue:{" "}
             <strong className="text-slate-900">
               {dbStatus?.issue_tracker?.total_rows?.toLocaleString() ?? 0}
             </strong>{" "}
             ({formatShortDateTime(dbStatus?.issue_tracker?.imported_at)})
           </span>
           <span>
-            RSL Tracker:{" "}
+            RSL:{" "}
             <strong className="text-slate-900">
               {dbStatus?.rsl_tracker?.total_rows?.toLocaleString() ?? 0}
             </strong>{" "}
             ({formatShortDateTime(dbStatus?.rsl_tracker?.imported_at)})
           </span>
           <span>
-            High Utilization:{" "}
+            High Util:{" "}
             <strong className="text-slate-900">
               {dbStatus?.high_utilization?.total_rows?.toLocaleString() ?? 0}
             </strong>{" "}
             ({formatShortDateTime(dbStatus?.high_utilization?.imported_at)})
+          </span>
+          <span>
+            Protection:{" "}
+            <strong className="text-slate-900">
+              {dbStatus?.protection_tracker?.total_rows?.toLocaleString() ?? 0}
+            </strong>{" "}
+            ({formatShortDateTime(dbStatus?.protection_tracker?.imported_at)})
           </span>
         </div>
 
@@ -249,7 +260,7 @@ export default function SiteIssueCheckPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center sm:min-w-[330px]">
+              <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 sm:min-w-[420px]">
                 <div className="rounded-xl bg-white/80 p-2.5 shadow-xs">
                   <div className="text-lg font-bold text-slate-900">
                     {result.summary.issue_tracker_active}
@@ -271,7 +282,15 @@ export default function SiteIssueCheckPage() {
                     {result.summary.high_utilization_active}
                   </div>
                   <div className="text-[11px] font-medium text-slate-600">
-                    High Util Links
+                    High Util
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/80 p-2.5 shadow-xs">
+                  <div className="text-lg font-bold text-slate-900">
+                    {result.summary.protection_tracker_active ?? 0}
+                  </div>
+                  <div className="text-[11px] font-medium text-slate-600">
+                    Protection Issues
                   </div>
                 </div>
               </div>
@@ -390,12 +409,12 @@ export default function SiteIssueCheckPage() {
             </div>
           </section>
 
-          {/* 2. MW RSL Tracker Section */}
+          {/* 2. MW RSL Tracker Section (All 19 Columns) */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900">
-                  2. MW RSL Tracker (Details)
+                  2. MW RSL Issue Tracker (Details)
                 </h2>
                 <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                   {result.rsl_tracker.active.length} Active
@@ -415,92 +434,18 @@ export default function SiteIssueCheckPage() {
               )}
             </div>
 
-            <div className="overflow-x-auto p-4">
-              {result.rsl_tracker.active.length === 0 && !showClosedRsl ? (
-                <p className="text-sm text-slate-500">
-                  No active RSL issues in MW RSL Tracker.
-                </p>
-              ) : (
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">Status</th>
-                      <th className="px-3 py-2 font-semibold">Link ID</th>
-                      <th className="px-3 py-2 font-semibold">Region / Vendor</th>
-                      <th className="px-3 py-2 font-semibold">Planned vs Actual RSL</th>
-                      <th className="px-3 py-2 font-semibold">RSL Diff / Priority</th>
-                      <th className="px-3 py-2 font-semibold">BO / Field Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {[
-                      ...result.rsl_tracker.active,
-                      ...(showClosedRsl ? result.rsl_tracker.closed : []),
-                    ].map((row) => (
-                      <tr
-                        key={row.id}
-                        className={row.is_active_issue ? "bg-rose-50/40" : "bg-white"}
-                      >
-                        <td className="px-3 py-2.5 align-top">
-                          <span
-                            className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
-                              row.is_active_issue
-                                ? "bg-rose-100 text-rose-800"
-                                : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {row.status || "Open"}
-                          </span>
-                          {row.aging_day && (
-                            <div className="mt-1 text-[11px] text-slate-500">
-                              Aging: {row.aging_day}d
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 align-top font-medium text-slate-900">
-                          <div>{row.link_id}</div>
-                          <div className="text-[11px] text-slate-500">
-                            Cap: {row.capacity || "-"} | {row.week || "-"}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 align-top text-slate-700">
-                          <div>{row.region || "-"}</div>
-                          <div className="text-[11px] text-slate-500">
-                            {row.vendor || "-"}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 align-top text-slate-700">
-                          <div>Planned: {row.planned_rsl || "-"}</div>
-                          <div>Actual: {row.max_actual_rsl || "-"}</div>
-                        </td>
-                        <td className="px-3 py-2.5 align-top text-slate-700">
-                          <div className="font-semibold">{row.rsl_difference || "-"} dB</div>
-                          <div className="text-[11px] text-slate-500">
-                            {row.priority || "-"} | Impact: {row.impact_site || "-"}
-                          </div>
-                        </td>
-                        <td className="max-w-sm px-3 py-2.5 align-top text-slate-700">
-                          {row.bo_remarks && <div>BO: {row.bo_remarks}</div>}
-                          {row.field_remarks && (
-                            <div className="text-[11px] text-slate-600">
-                              Field: {row.field_remarks}
-                            </div>
-                          )}
-                          {row.field_action_remarks && (
-                            <div className="text-[11px] text-slate-500">
-                              Action: {row.field_action_remarks}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+            <div className="p-4">
+              <RslTrackerTable
+                records={[
+                  ...result.rsl_tracker.active,
+                  ...(showClosedRsl ? result.rsl_tracker.closed : []),
+                ]}
+                emptyMessage="No active RSL issues in MW RSL Tracker."
+              />
             </div>
           </section>
 
-          {/* 3. High Utilization Tracker Section */}
+          {/* 3. High Utilization Tracker Section (All 20 Columns) */}
           <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
               <div className="flex items-center gap-2">
@@ -517,6 +462,42 @@ export default function SiteIssueCheckPage() {
               <HighUtilizationTable
                 records={result.high_utilization?.links ?? []}
                 emptyMessage="No matching links found in High Utilization Tracker for this site."
+              />
+            </div>
+          </section>
+
+          {/* 4. MW Protection Tracker Section (All 16 Columns) */}
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-900">
+                  4. MW Protection Tracker (MW Protection Link Status)
+                </h2>
+                <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                  {result.protection_tracker?.active?.length ?? 0} Issues
+                </span>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                  {result.protection_tracker?.working?.length ?? 0} Working
+                </span>
+              </div>
+              {(result.protection_tracker?.working?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowWorkingProt((prev) => !prev)}
+                  className="text-xs font-medium text-sky-700 hover:underline"
+                >
+                  {showWorkingProt ? "Hide Working Links" : "Show Working Links"}
+                </button>
+              )}
+            </div>
+
+            <div className="p-4">
+              <ProtectionTrackerTable
+                records={[
+                  ...(result.protection_tracker?.active ?? []),
+                  ...(showWorkingProt ? result.protection_tracker?.working ?? [] : []),
+                ]}
+                emptyMessage="No active protection path issues found for this site."
               />
             </div>
           </section>

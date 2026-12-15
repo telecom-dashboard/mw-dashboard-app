@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.models.site_issue_tracker import (
     MwHighUtilizationRecord,
     MwIssueTrackerRecord,
+    MwProtectionTrackerRecord,
     MwRslTrackerRecord,
     TrackerImportBatch,
 )
@@ -19,6 +20,7 @@ from app.utils.audit import create_audit_log
 from app.utils.site_issue_parser import (
     parse_high_utilization_excel,
     parse_issue_tracker_excel,
+    parse_protection_tracker_excel,
     parse_rsl_tracker_excel,
 )
 
@@ -108,6 +110,29 @@ def _serialize_high_util(rec: MwHighUtilizationRecord) -> dict:
     }
 
 
+def _serialize_protection(rec: MwProtectionTrackerRecord) -> dict:
+    return {
+        "id": rec.id,
+        "svlan": rec.svlan,
+        "pop_to_pop_paths": rec.pop_to_pop_paths,
+        "point_to_point_peering": rec.point_to_point_peering,
+        "mw_link_ab": rec.mw_link_ab,
+        "unique_link_id": rec.unique_link_id,
+        "mw_vendor": rec.mw_vendor,
+        "config": rec.config,
+        "plan_capacity": rec.plan_capacity,
+        "report_capacity": rec.report_capacity,
+        "min_capacity_on_mw_paths": rec.min_capacity_on_mw_paths,
+        "mw_link_status": rec.mw_link_status,
+        "owner": rec.owner,
+        "rca": rec.rca,
+        "isis_protocol_status": rec.isis_protocol_status,
+        "mw_remark": rec.mw_remark,
+        "ip_mw_remark": rec.ip_mw_remark,
+        "is_active_issue": rec.is_active_issue,
+    }
+
+
 @router.get("/status")
 def get_tracker_database_status(
     db: Session = Depends(get_db),
@@ -147,6 +172,14 @@ def get_tracker_database_status(
         or 0
     )
 
+    prot_total = db.query(func.count(MwProtectionTrackerRecord.id)).scalar() or 0
+    prot_active = (
+        db.query(func.count(MwProtectionTrackerRecord.id))
+        .filter(MwProtectionTrackerRecord.is_active_issue.is_(True))
+        .scalar()
+        or 0
+    )
+
     def format_batch(key: str, total: int, active: int, extra: dict | None = None):
         b = batches.get(key)
         res = {
@@ -171,6 +204,40 @@ def get_tracker_database_status(
             hu_active,
             {"reported_issue_rows": hu_issues},
         ),
+        "protection_tracker": format_batch("protection_tracker", prot_total, prot_active),
+    }
+
+
+@router.get("/rsl-tracker")
+def list_rsl_tracker_records(
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=500, ge=1, le=2000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    del current_user
+
+    query = db.query(MwRslTrackerRecord)
+    if q and q.strip():
+        raw_like = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                MwRslTrackerRecord.link_id.ilike(raw_like),
+                MwRslTrackerRecord.region.ilike(raw_like),
+                MwRslTrackerRecord.vendor.ilike(raw_like),
+                MwRslTrackerRecord.status.ilike(raw_like),
+                MwRslTrackerRecord.wo_number.ilike(raw_like),
+            )
+        )
+
+    rows = (
+        query.order_by(desc(MwRslTrackerRecord.is_active_issue), MwRslTrackerRecord.id)
+        .limit(limit)
+        .all()
+    )
+    return {
+        "total": query.count(),
+        "records": [_serialize_rsl(r) for r in rows],
     }
 
 
@@ -208,10 +275,50 @@ def list_high_utilization_records(
         .limit(limit)
         .all()
     )
-    total = query.count()
     return {
-        "total": total,
+        "total": query.count(),
         "records": [_serialize_high_util(r) for r in rows],
+    }
+
+
+@router.get("/protection-tracker")
+def list_protection_tracker_records(
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=500, ge=1, le=2000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    del current_user
+
+    query = db.query(MwProtectionTrackerRecord)
+    if q and q.strip():
+        raw_like = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                MwProtectionTrackerRecord.svlan.ilike(raw_like),
+                MwProtectionTrackerRecord.pop_to_pop_paths.ilike(raw_like),
+                MwProtectionTrackerRecord.point_to_point_peering.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_link_ab.ilike(raw_like),
+                MwProtectionTrackerRecord.unique_link_id.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_vendor.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_link_status.ilike(raw_like),
+                MwProtectionTrackerRecord.isis_protocol_status.ilike(raw_like),
+                MwProtectionTrackerRecord.owner.ilike(raw_like),
+                MwProtectionTrackerRecord.rca.ilike(raw_like),
+            )
+        )
+
+    rows = (
+        query.order_by(
+            desc(MwProtectionTrackerRecord.is_active_issue),
+            MwProtectionTrackerRecord.id,
+        )
+        .limit(limit)
+        .all()
+    )
+    return {
+        "total": query.count(),
+        "records": [_serialize_protection(r) for r in rows],
     }
 
 
@@ -275,6 +382,24 @@ def lookup_site_issues(
         .all()
     )
 
+    prot_rows = (
+        db.query(MwProtectionTrackerRecord)
+        .filter(
+            or_(
+                MwProtectionTrackerRecord.searchable_sites.ilike(token_like),
+                MwProtectionTrackerRecord.pop_to_pop_paths.ilike(raw_like),
+                MwProtectionTrackerRecord.point_to_point_peering.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_link_ab.ilike(raw_like),
+                MwProtectionTrackerRecord.unique_link_id.ilike(raw_like),
+            )
+        )
+        .order_by(
+            desc(MwProtectionTrackerRecord.is_active_issue),
+            MwProtectionTrackerRecord.id,
+        )
+        .all()
+    )
+
     active_issues = [_serialize_issue(r) for r in issue_rows if r.is_active_issue]
     closed_issues = [_serialize_issue(r) for r in issue_rows if not r.is_active_issue]
 
@@ -285,8 +410,13 @@ def lookup_site_issues(
     hu_active_count = sum(1 for r in hu_rows if r.is_high_utilization)
     hu_issue_count = sum(1 for r in hu_rows if r.has_reported_issue)
 
-    total_records_found = len(issue_rows) + len(rsl_rows) + len(hu_rows)
-    total_active_issues = len(active_issues) + len(active_rsl) + hu_issue_count
+    active_prot = [_serialize_protection(r) for r in prot_rows if r.is_active_issue]
+    working_prot = [_serialize_protection(r) for r in prot_rows if not r.is_active_issue]
+
+    total_records_found = len(issue_rows) + len(rsl_rows) + len(hu_rows) + len(prot_rows)
+    total_active_issues = (
+        len(active_issues) + len(active_rsl) + hu_issue_count + len(active_prot)
+    )
 
     if total_active_issues > 0:
         verdict = "ISSUE"
@@ -310,6 +440,8 @@ def lookup_site_issues(
             "high_utilization_total": len(hu_serialized),
             "high_utilization_active": hu_active_count,
             "high_utilization_reported_issues": hu_issue_count,
+            "protection_tracker_active": len(active_prot),
+            "protection_tracker_working": len(working_prot),
         },
         "issue_tracker": {
             "active": active_issues,
@@ -321,6 +453,10 @@ def lookup_site_issues(
         },
         "high_utilization": {
             "links": hu_serialized,
+        },
+        "protection_tracker": {
+            "active": active_prot,
+            "working": working_prot,
         },
     }
 
@@ -336,10 +472,15 @@ async def import_tracker_excel(
     if tracker_key == "utilization":
         tracker_key = "high_utilization"
 
-    if tracker_key not in {"issue_tracker", "rsl_tracker", "high_utilization"}:
+    if tracker_key not in {
+        "issue_tracker",
+        "rsl_tracker",
+        "high_utilization",
+        "protection_tracker",
+    }:
         raise HTTPException(
             status_code=400,
-            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, high_utilization",
+            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, high_utilization, protection_tracker",
         )
 
     if not file.filename or not file.filename.lower().endswith((".xlsx", ".xlsm")):
@@ -358,10 +499,14 @@ async def import_tracker_excel(
             sheet_name, rows = parse_rsl_tracker_excel(content)
             model_cls = MwRslTrackerRecord
             active_count = sum(1 for r in rows if r["is_active_issue"])
-        else:
+        elif tracker_key == "high_utilization":
             sheet_name, rows = parse_high_utilization_excel(content)
             model_cls = MwHighUtilizationRecord
             active_count = sum(1 for r in rows if r["is_high_utilization"])
+        else:
+            sheet_name, rows = parse_protection_tracker_excel(content)
+            model_cls = MwProtectionTrackerRecord
+            active_count = sum(1 for r in rows if r["is_active_issue"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

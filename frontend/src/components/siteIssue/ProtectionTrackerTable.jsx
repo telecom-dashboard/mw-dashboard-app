@@ -1,0 +1,146 @@
+export const PROTECTION_COLUMNS = [
+  { key: "svlan", label: "SVLAN" },
+  { key: "pop_to_pop_paths", label: "POP to POP Paths" },
+  { key: "point_to_point_peering", label: "Point to Point Peering" },
+  { key: "mw_link_ab", label: "MW Link(A-B)" },
+  { key: "unique_link_id", label: "Unique Link ID" },
+  { key: "mw_vendor", label: "MW Vendor" },
+  { key: "config", label: "Config" },
+  { key: "plan_capacity", label: "Plan Capacity" },
+  { key: "report_capacity", label: "Report Capacity" },
+  { key: "min_capacity_on_mw_paths", label: "Min Capacity On MW Paths" },
+  { key: "mw_link_status", label: "MW Link Status" },
+  { key: "owner", label: "Owner" },
+  { key: "rca", label: "RCA" },
+  { key: "isis_protocol_status", label: "ISIS Protocol Status (IP Team Update)" },
+  { key: "mw_remark", label: "MW Remark" },
+  { key: "ip_mw_remark", label: "IP / MW Remark" },
+];
+
+function getMwStatusBadge(status) {
+  if (!status) return "bg-slate-100 text-slate-600";
+  const s = status.trim().toLowerCase();
+  if (s === "working") return "bg-emerald-100 text-emerald-800";
+  if (s.includes("partial")) return "bg-amber-100 text-amber-800";
+  if (s.includes("down")) return "bg-rose-100 text-rose-800";
+  return "bg-slate-100 text-slate-700";
+}
+
+function getIsisBadge(status) {
+  if (!status) return "bg-slate-100 text-slate-600";
+  const s = status.trim().toLowerCase();
+  if (s === "up") return "bg-emerald-100 text-emerald-800";
+  if (s === "down") return "bg-rose-100 text-rose-800";
+  return "bg-slate-100 text-slate-700";
+}
+
+export default function ProtectionTrackerTable({
+  records = [],
+  emptyMessage = "No matching protection path records found.",
+}) {
+  if (!records.length) {
+    return <p className="text-sm text-slate-500">{emptyMessage}</p>;
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <table className="min-w-max divide-y divide-slate-200 text-left text-xs">
+        <thead className="bg-slate-50 text-slate-700">
+          <tr>
+            {PROTECTION_COLUMNS.map((col, idx) => (
+              <th
+                key={col.key}
+                className={`whitespace-nowrap px-3 py-2.5 font-semibold ${
+                  idx === 0
+                    ? "sticky left-0 z-10 bg-slate-50 shadow-[1px_0_0_0_#e2e8f0]"
+                    : ""
+                }`}
+              >
+                {col.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 bg-white">
+          {records.map((row) => (
+            <tr
+              key={row.id}
+              className={row.is_active_issue ? "bg-rose-50/40" : "bg-white"}
+            >
+              {PROTECTION_COLUMNS.map((col, idx) => {
+                const val = row[col.key];
+                const display =
+                  val !== null && val !== undefined && val !== "" ? val : "-";
+
+                if (idx === 0) {
+                  return (
+                    <td
+                      key={col.key}
+                      className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900 shadow-[1px_0_0_0_#e2e8f0] ${
+                        row.is_active_issue ? "bg-rose-50" : "bg-white"
+                      }`}
+                    >
+                      {display}
+                    </td>
+                  );
+                }
+
+                if (col.key === "mw_link_status" && display !== "-") {
+                  return (
+                    <td key={col.key} className="whitespace-nowrap px-3 py-2.5">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${getMwStatusBadge(
+                          display
+                        )}`}
+                      >
+                        {display}
+                      </span>
+                    </td>
+                  );
+                }
+
+                if (col.key === "isis_protocol_status" && display !== "-") {
+                  return (
+                    <td key={col.key} className="whitespace-nowrap px-3 py-2.5">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${getIsisBadge(
+                          display
+                        )}`}
+                      >
+                        {display}
+                      </span>
+                    </td>
+                  );
+                }
+
+                if (
+                  col.key === "rca" ||
+                  col.key === "mw_remark" ||
+                  col.key === "ip_mw_remark"
+                ) {
+                  return (
+                    <td
+                      key={col.key}
+                      className="max-w-xs whitespace-normal px-3 py-2.5 text-slate-700"
+                    >
+                      {display}
+                    </td>
+                  );
+                }
+
+                return (
+                  <td
+                    key={col.key}
+                    className="whitespace-nowrap px-3 py-2.5 text-slate-700"
+                  >
+                    {display}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -182,3 +182,33 @@ class MwHighUtilizationRecord(Base):
         default=datetime.utcnow,
         nullable=False,
     )
+
+
+class MwProtectionTrackerRecord(Base):
+    __tablename__ = "mw_protection_tracker_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    svlan: Mapped[str | None] = mapped_column(String(100), index=True, nullable=True)
+    pop_to_pop_paths: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    point_to_point_peering: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    mw_link_ab: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    unique_link_id: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    mw_vendor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    config: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    plan_capacity: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    report_capacity: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    min_capacity_on_mw_paths: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mw_link_status: Mapped[str | None] = mapped_column(String(150), index=True, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    rca: Mapped[str | None] = mapped_column(Text, nullable=True)
+    isis_protocol_status: Mapped[str | None] = mapped_column(String(100), index=True, nullable=True)
+    mw_remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_mw_remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    is_active_issue: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    searchable_sites: Mapped[str] = mapped_column(Text, index=True, default="", nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=datetime.utcnow,
+        nullable=False,
+    )

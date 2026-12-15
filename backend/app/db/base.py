@@ -8,6 +8,7 @@ from app.models.site_dependency import SiteDependency
 from app.models.site_issue_tracker import (
     MwHighUtilizationRecord,
     MwIssueTrackerRecord,
+    MwProtectionTrackerRecord,
     MwRslTrackerRecord,
     MwUtilizationRecord,
     TrackerImportBatch,
@@ -24,6 +25,7 @@ __all__ = [
     "SiteDependency",
     "MwHighUtilizationRecord",
     "MwIssueTrackerRecord",
+    "MwProtectionTrackerRecord",
     "MwRslTrackerRecord",
     "MwUtilizationRecord",
     "TrackerImportBatch",
