@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ENV_FILE="/opt/app/shared/backend.env"
+ENV_FILE="${ENV_FILE:-.env}"
 EXISTING_DB_PASSWORD="${DB_PASSWORD:-}"
 
 if [ -f "${ENV_FILE}" ]; then
