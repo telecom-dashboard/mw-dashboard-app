@@ -6,7 +6,7 @@
 
 `docker-compose.yml` တွင် Container ၃ ခု ပါဝင်ပြီး အားလုံးကို `restart: unless-stopped` ထားရှိထားပါသည်။
 
-- **`mw-dashboard-db` (`postgres:16-alpine`)**: Excel ၄ ဖိုင် (MW Issue Tracker, MW RSL Issue Tracker, High Utilization Tracker, MW Protection Tracker) ၏ Data များနှင့် `mw-dashboard-app` Data အားလုံးကို သိမ်းဆည်းသည်။ Persistent Volume (`mw_dashboard_postgres_data`) နှင့် PostgreSQL WAL (Write-Ahead Logging) ဖြင့် သိမ်းထား၍ မီးပြတ်ပြီး Restart ကျလည်း Data မပျောက်ပါ။
+- **`mw-dashboard-db` (`postgres:16-alpine`)**: Excel ၅ ဖိုင် (MW Issue Tracker, MW RSL Issue Tracker, High Utilization Tracker, MW Weekly Utilization Report, MW Protection Tracker) ၏ Data များနှင့် `mw-dashboard-app` Data အားလုံးကို သိမ်းဆည်းသည်။ Persistent Volume (`mw_dashboard_postgres_data`) နှင့် PostgreSQL WAL (Write-Ahead Logging) ဖြင့် သိမ်းထား၍ မီးပြတ်ပြီး Restart ကျလည်း Data မပျောက်ပါ။
 - **`mw-dashboard-backend` (`python:3.12-slim`)**: FastAPI + SQLAlchemy + OpenPyXL API Server (Port `8000`)။ စတင်တက်ချိန်တွင် Database Table များ အလိုအလျောက် ဖန်တီးပြီး Initial Admin Account ကို Seed လုပ်ပေးသည်။
 - **`mw-dashboard-frontend` (`nginx:1.27-alpine`)**: React SPA Static Build ကို Serve ပေးပြီး `/api/` Request များကို Backend သို့ Proxy ပို့ပေးသည်။ Excel Upload အတွက် `50MB` အထိ ခွင့်ပြုထားသည်။
 

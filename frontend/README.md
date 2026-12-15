@@ -1,6 +1,6 @@
 # Frontend
 
-React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App and 1-Click Site Issue Checker.
+React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App, 1-Click Site Issue Checker, and MW Link Utilization Check.
 
 ## Stack
 
@@ -10,19 +10,23 @@ React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App and 1-Cl
 - Axios (shared client in `src/api/axios.js` defaulting to `/api`)
 - Lucide React Icons, TanStack Query, Zustand, XYFlow
 
-## Site Issue Checker Pages & Components
+## Site Issue Checker & Utilization Pages & Components
 
-Search and Upload are separated into dedicated pages:
+Search, Utilization Check, and Upload are separated into dedicated pages:
 
-- **Search Page (`src/pages/SiteIssueCheckPage.jsx`)**:
+- **Site Issue Check Page (`src/pages/SiteIssueCheckPage.jsx`)**:
   - Routes: `/admin/site-issue-check` (Admin) and `/client/site-issue-check` (Client team).
-  - Clean 1-Click Site ID search with compact DB freshness bar, 4-tracker verdict summary, and full result tables for all 4 trackers (plus an Admin shortcut button to `/admin/site-issue-upload`).
+  - Clean 1-Click Site ID search with compact 5-tracker DB freshness bar, verdict summary, and issue tables (Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links, with a direct link to Utilization Check for `<70%` links).
+- **Utilization Check Page (`src/pages/UtilizationCheckPage.jsx`)**:
+  - Routes: `/admin/utilization-check` (Admin Sidebar -> **Utilization Check**) and `/client/utilization-check` (Client Top Nav -> **Utilization Check**).
+  - Search and filter **all** MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) by Site ID, Link Name, Township, Zone, TX Vendor, Ring ID, or PBA Site, with KPI cards and matching High Utilization Tracker rows.
 - **Admin Upload Page (`src/pages/admin/AdminTrackerUploadPage.jsx`)**:
   - Route: `/admin/site-issue-upload` (Admin Sidebar -> **Tracker Upload**).
-  - 4 dedicated `.xlsx` upload cards (`MW Issue Tracker`, `MW RSL Issue Tracker`, `High Utilization Tracker`, `MW Protection Tracker`) and a tabbed, filterable live preview of uploaded records.
+  - 5 dedicated `.xlsx` upload cards (`MW Issue Tracker`, `MW RSL Issue Tracker`, `High Utilization Tracker`, `MW Weekly Utilization Report`, `MW Protection Tracker`) and a tabbed, filterable live preview of uploaded records.
 - **Reusable Column-Exact Tables (`src/components/siteIssue/`)**:
   - `RslTrackerTable.jsx` — 19 exact RSL columns.
   - `HighUtilizationTable.jsx` — 20 exact High Utilization columns (sticky `LinkID`).
+  - `WeeklyUtilizationTable.jsx` — MW Weekly Utilization Report columns with `Over (>=70%)` / `Over (>=90%)` / `Under (<70%)` badges.
   - `ProtectionTrackerTable.jsx` — 16 exact MW Protection columns (sticky `SVLAN`).
 - **API Client**: `src/api/siteIssueCheckApi.js`.
 
