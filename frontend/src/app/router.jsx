@@ -8,7 +8,6 @@ import LoginPage from "../pages/LoginPage";
 import UnauthorizedPage from "../pages/UnauthorizedPage";
 
 import AdminDashboard from "../pages/admin/AdminDashboard";
-import AdminTopologyPage from "../pages/admin/AdminTopologyPage";
 import AdminMicrowaveLinkBudgetPage from "../pages/admin/AdminMicrowaveLinkBudgetPage";
 import AdminSiteDependencyPage from "../pages/admin/AdminSiteDependencyPage";
 import AdminSiteConnectivityPage from "../pages/admin/AdminSiteConnectivityPage";
@@ -46,7 +45,6 @@ const router = createBrowserRouter([
       { path: "site-issue-check", element: <SiteIssueCheckPage /> },
       { path: "utilization-check", element: <UtilizationCheckPage /> },
       { path: "site-issue-upload", element: <AdminTrackerUploadPage /> },
-      { path: "topology", element: <AdminTopologyPage /> },
       {
         path: "microwave-link-budgets",
         element: <AdminMicrowaveLinkBudgetPage />,

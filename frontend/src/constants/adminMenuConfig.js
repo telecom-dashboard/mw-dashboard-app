@@ -1,6 +1,5 @@
 import {
   LayoutDashboard,
-  Waypoints,
   Calculator,
   Share2,
   Network,
@@ -39,13 +38,6 @@ export const adminMenuItems = [
     label: "Tracker Upload",
     path: "/admin/site-issue-upload",
     icon: Upload,
-    visible: true,
-    order: 4,
-  },
-  {
-    label: "Topology",
-    path: "/admin/topology",
-    icon: Waypoints,
     visible: true,
     order: 4,
   },
