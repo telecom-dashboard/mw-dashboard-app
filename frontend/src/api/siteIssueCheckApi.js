@@ -15,6 +15,7 @@ export async function lookupSiteIssues(siteId) {
 export async function fetchUtilizationCheck({
   q = "",
   usageFilter = "all",
+  vendor = "",
   limit = 200,
   offset = 0,
 } = {}) {
@@ -25,6 +26,9 @@ export async function fetchUtilizationCheck({
   };
   if (q && q.trim()) {
     params.q = q.trim();
+  }
+  if (vendor && vendor.trim()) {
+    params.vendor = vendor.trim();
   }
   const { data } = await api.get("/site-issue-check/utilization-check", {
     params,

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
-from sqlalchemy import desc, func, or_
+from sqlalchemy import and_, case, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -392,7 +392,8 @@ def list_protection_tracker_records(
 @router.get("/utilization-check")
 def check_all_link_utilization(
     q: str | None = Query(default=None, max_length=120),
-    usage_filter: str = Query(default="all", pattern="^(all|over|under|issue)$"),
+    usage_filter: str = Query(default="all", pattern="^(all|over|under|issue|80_90|gt_90)$"),
+    vendor: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
@@ -401,7 +402,8 @@ def check_all_link_utilization(
     """
     Dedicated Utilization Check endpoint:
     Returns ALL matching radio links (both over-utilized >=70% and under-utilized <70%)
-    from MW Weekly Utilization Report, plus matching High Utilization Tracker rows.
+    from MW Weekly Utilization Report, plus vendor-wise 80-90% and >90% counts
+    and matching High Utilization Tracker rows.
     """
     del current_user
 
@@ -448,24 +450,82 @@ def check_all_link_utilization(
             .all()
         )
 
+    effective_pct = func.coalesce(
+        MwUtilizationRecord.max_week_pct,
+        MwUtilizationRecord.max4_avg_pct,
+    )
+    band_80_90_cond = and_(effective_pct >= 80.0, effective_pct <= 90.0)
+    gt_90_cond = effective_pct > 90.0
+
     total_links = base_q.count()
     over_utilized = base_q.filter(MwUtilizationRecord.is_high_utilization.is_(True)).count()
     under_utilized = max(0, total_links - over_utilized)
     reported_issues = base_q.filter(MwUtilizationRecord.has_reported_issue.is_(True)).count()
+    band_80_90_count = base_q.filter(band_80_90_cond).count()
+    gt_90_count = base_q.filter(gt_90_cond).count()
 
+    vendor_expr = func.coalesce(
+        func.nullif(func.trim(MwUtilizationRecord.tx_vendor), ""),
+        "Unknown",
+    )
+    vendor_rows = (
+        base_q.with_entities(
+            vendor_expr.label("vendor"),
+            func.count(MwUtilizationRecord.id).label("total_links"),
+            func.sum(case((band_80_90_cond, 1), else_=0)).label("band_80_90"),
+            func.sum(case((gt_90_cond, 1), else_=0)).label("gt_90"),
+            func.sum(
+                case((MwUtilizationRecord.is_high_utilization.is_(True), 1), else_=0)
+            ).label("over_utilized"),
+        )
+        .group_by(vendor_expr)
+        .all()
+    )
+    vendor_breakdown = [
+        {
+            "vendor": row.vendor,
+            "total_links": int(row.total_links or 0),
+            "band_80_90": int(row.band_80_90 or 0),
+            "gt_90": int(row.gt_90 or 0),
+            "over_utilized": int(row.over_utilized or 0),
+        }
+        for row in vendor_rows
+    ]
+    vendor_breakdown.sort(
+        key=lambda item: (-(item["gt_90"] + item["band_80_90"]), -item["total_links"], item["vendor"])
+    )
+
+    vendor_clean = vendor.strip() if vendor and vendor.strip() else ""
     filtered_q = base_q
+    if vendor_clean:
+        if vendor_clean.lower() == "unknown":
+            filtered_q = filtered_q.filter(
+                or_(
+                    MwUtilizationRecord.tx_vendor.is_(None),
+                    func.trim(MwUtilizationRecord.tx_vendor) == "",
+                )
+            )
+        else:
+            filtered_q = filtered_q.filter(
+                func.lower(func.trim(MwUtilizationRecord.tx_vendor)) == vendor_clean.lower()
+            )
+
     if usage_filter == "over":
         filtered_q = filtered_q.filter(MwUtilizationRecord.is_high_utilization.is_(True))
     elif usage_filter == "under":
         filtered_q = filtered_q.filter(MwUtilizationRecord.is_high_utilization.is_(False))
     elif usage_filter == "issue":
         filtered_q = filtered_q.filter(MwUtilizationRecord.has_reported_issue.is_(True))
+    elif usage_filter == "80_90":
+        filtered_q = filtered_q.filter(band_80_90_cond)
+    elif usage_filter == "gt_90":
+        filtered_q = filtered_q.filter(gt_90_cond)
 
     filtered_total = filtered_q.count()
     rows = (
         filtered_q.order_by(
             desc(MwUtilizationRecord.is_high_utilization),
-            desc(MwUtilizationRecord.max_week_pct).nullslast(),
+            desc(effective_pct).nullslast(),
             MwUtilizationRecord.id,
         )
         .offset(offset)
@@ -476,14 +536,18 @@ def check_all_link_utilization(
     return {
         "query": q.strip() if q else "",
         "usage_filter": usage_filter,
+        "vendor": vendor_clean,
         "summary": {
             "total_links": total_links,
             "over_utilized": over_utilized,
             "under_utilized": under_utilized,
             "reported_issues": reported_issues,
+            "band_80_90": band_80_90_count,
+            "gt_90": gt_90_count,
             "filtered_total": filtered_total,
             "high_utilization_tracker_matches": len(hu_rows),
         },
+        "vendor_breakdown": vendor_breakdown,
         "records": [_serialize_weekly_util(r) for r in rows],
         "high_utilization_records": [_serialize_high_util(r) for r in hu_rows],
     }
