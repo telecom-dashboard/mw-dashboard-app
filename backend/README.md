@@ -47,6 +47,7 @@ Endpoints under `/api/site-issue-check`:
 ## Important Runtime Rules
 
 - **Production Secret Guard**: When `APP_ENV=production`, startup fails fast if `SECRET_KEY` is missing/`<16` chars (32+ chars recommended) or if `DB_PASSWORD` / `DATABASE_URL` is empty.
+- **Environment Template**: Use `backend/.env.production.example` as the generic Docker Compose / Linux `.env` template (legacy AWS Parameter Store / EC2 references removed).
 - **Email validation**: Pydantic `EmailStr` rejects `.local` domains. Always use a valid `.com` domain (e.g. `admin@telecom.com`) for `SEED_ADMIN_EMAIL` and created user accounts.
 - **`.env` line endings**: When running inside WSL2 Ubuntu, strip Windows CRLF line endings with `sed -i 's/\r$//' .env`.
 - **Docker rebuild**: Run `docker compose up -d --build` from the repo root to rebuild backend changes; `docker-entrypoint.sh` automatically creates any new SQLAlchemy tables on startup.

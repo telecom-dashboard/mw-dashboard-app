@@ -29,6 +29,11 @@ Scheduled daily (e.g. `23:00`) in Windows Task Scheduler:
 - Executes `pg_dump -Fc` directly inside `mw-dashboard-db` writing a compressed PostgreSQL custom-format archive (`/backups/mw_dashboard_YYYY-MM-DD_HHmmss.dump` -> `D:\HZ\issue_db\mw-dashboard-app\backups\`), avoiding PowerShell pipe/UTF-8 BOM corruption.
 - Verifies archive integrity with `pg_restore --list` before pruning backups (`.dump` and legacy `.sql`) older than `14` days.
 
+## Local / Cloud Linux PostgreSQL Bootstrap
+
+- `deploy/init_local_postgres.sh` — Generic PostgreSQL bootstrap script for bare-metal local or cloud Linux hosts (reads `ENV_FILE`, defaulting to `.env`).
+- `backend/.env.production.example` — Generic Docker Compose / Linux `.env` template (all legacy AWS `deploy.sh`, `start.sh`, S3, and SSM Parameter Store references have been removed).
+
 ## Code Update Procedure
 
 Run inside WSL2 Ubuntu Terminal:

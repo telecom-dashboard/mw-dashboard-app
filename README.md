@@ -37,7 +37,7 @@ git pull origin main
 docker compose up -d --build
 ```
 
-*(Note: GitHub Actions workflow has been removed; deployments and updates are managed directly on the Windows 10 WSL2 Ubuntu host.)*
+*(Note: GitHub Actions and legacy AWS `deploy.sh`/`start.sh` scripts have been removed; deployments run via Docker Compose on Windows 10 WSL2 Ubuntu or local/cloud Linux hosts using `backend/.env.production.example` and `deploy/init_local_postgres.sh` if needed.)*
 
 ## Related Docs
 
