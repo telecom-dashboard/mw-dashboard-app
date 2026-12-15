@@ -5,6 +5,12 @@ from app.models.client_page import ClientPage
 from app.models.site_connectivity import SiteConnectivity
 from app.models.hybrid_page_access import HybridPageAccess
 from app.models.site_dependency import SiteDependency
+from app.models.site_issue_tracker import (
+    MwIssueTrackerRecord,
+    MwRslTrackerRecord,
+    MwUtilizationRecord,
+    TrackerImportBatch,
+)
 
 
 __all__ = [
@@ -15,4 +21,8 @@ __all__ = [
     "SiteConnectivity",
     "HybridPageAccess",
     "SiteDependency",
+    "MwIssueTrackerRecord",
+    "MwRslTrackerRecord",
+    "MwUtilizationRecord",
+    "TrackerImportBatch",
 ]

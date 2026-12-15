@@ -8,6 +8,7 @@ import {
   Users,
   ScrollText,
   Files,
+  SearchCheck,
 } from "lucide-react";
 
 export const adminMenuItems = [
@@ -19,11 +20,18 @@ export const adminMenuItems = [
     order: 1,
   },
   {
+    label: "Site Issue Check",
+    path: "/admin/site-issue-check",
+    icon: SearchCheck,
+    visible: true,
+    order: 2,
+  },
+  {
     label: "Topology",
     path: "/admin/topology",
     icon: Waypoints,
     visible: true,
-    order: 2,
+    order: 3,
   },
   {
     label: "Link Budget",

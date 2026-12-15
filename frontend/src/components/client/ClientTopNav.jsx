@@ -107,6 +107,27 @@ function ClientTopNav() {
             </button>
 
             <nav className="hidden min-w-0 items-center gap-3 md:flex">
+              <button
+                type="button"
+                onClick={() => goTo("/client/site-issue-check")}
+                className={[
+                  "relative inline-flex h-8 items-center text-sm font-semibold transition",
+                  location.pathname === "/client/site-issue-check"
+                    ? "text-sky-800"
+                    : "text-slate-700 hover:text-sky-800",
+                ].join(" ")}
+              >
+                <span className="truncate">Site Issue Check</span>
+                <span
+                  className={[
+                    "absolute inset-x-0 -bottom-2 h-0.5 rounded-full transition",
+                    location.pathname === "/client/site-issue-check"
+                      ? "bg-sky-600"
+                      : "bg-transparent",
+                  ].join(" ")}
+                />
+              </button>
+
               {hybridNavItems.map((item) => {
                 const isActive = location.pathname === item.path;
 

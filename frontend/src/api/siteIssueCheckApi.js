@@ -1,0 +1,30 @@
+import api from "./axios";
+
+export async function fetchTrackerDatabaseStatus() {
+  const { data } = await api.get("/site-issue-check/status");
+  return data;
+}
+
+export async function lookupSiteIssues(siteId) {
+  const { data } = await api.get("/site-issue-check/lookup", {
+    params: { site_id: siteId },
+  });
+  return data;
+}
+
+export async function uploadTrackerExcel(trackerType, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const { data } = await api.post(
+    `/site-issue-check/import/${trackerType}`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+      timeout: 180000,
+    }
+  );
+  return data;
+}

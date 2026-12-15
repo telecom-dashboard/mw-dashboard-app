@@ -21,6 +21,7 @@ import AdminClientPageBuilder from "../pages/admin/AdminClientPageBuilder";
 import ClientHomePage from "../pages/client/ClientHomePage";
 import ClientDynamicPage from "../pages/client/ClientDynamicPage";
 import ClientHybridPage from "../pages/client/ClientHybridPage";
+import SiteIssueCheckPage from "../pages/SiteIssueCheckPage";
 
 const router = createBrowserRouter([
   {
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <AdminDashboard /> },
+      { path: "site-issue-check", element: <SiteIssueCheckPage /> },
       { path: "topology", element: <AdminTopologyPage /> },
       {
         path: "microwave-link-budgets",
@@ -72,6 +74,7 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <ClientHomePage /> },
+      { path: "site-issue-check", element: <SiteIssueCheckPage /> },
       { path: "pages/:slug", element: <ClientDynamicPage /> },
       { path: "hybrid/:pageKey", element: <ClientHybridPage /> },
     ],

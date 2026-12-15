@@ -14,6 +14,7 @@ from app.routers import (
     site_connectivity,
     link_level,
     users,
+    site_issue_check,
 )
 
 API_PREFIX = "/api"
@@ -39,6 +40,7 @@ app.include_router(site_dependencies.router, prefix=API_PREFIX)
 app.include_router(site_connectivity.router, prefix=API_PREFIX)
 app.include_router(link_level.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)
+app.include_router(site_issue_check.router, prefix=API_PREFIX)
 
 
 @app.get("/")
