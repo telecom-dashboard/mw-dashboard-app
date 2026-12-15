@@ -12,6 +12,7 @@ from app.models.site_issue_tracker import (
     MwIssueTrackerRecord,
     MwProtectionTrackerRecord,
     MwRslTrackerRecord,
+    MwUtilizationRecord,
     TrackerImportBatch,
 )
 from app.models.user import User
@@ -22,6 +23,7 @@ from app.utils.site_issue_parser import (
     parse_issue_tracker_excel,
     parse_protection_tracker_excel,
     parse_rsl_tracker_excel,
+    parse_weekly_utilization_excel,
 )
 
 router = APIRouter(prefix="/site-issue-check", tags=["Site Issue Check"])
@@ -110,6 +112,46 @@ def _serialize_high_util(rec: MwHighUtilizationRecord) -> dict:
     }
 
 
+def _serialize_weekly_util(rec: MwUtilizationRecord) -> dict:
+    return {
+        "id": rec.id,
+        "row_no": rec.row_no,
+        "site_a": rec.site_a,
+        "site_b": rec.site_b,
+        "state_province": rec.state_province,
+        "township": rec.township,
+        "zone": rec.zone,
+        "ring_id": rec.ring_id,
+        "tx_vendor": rec.tx_vendor,
+        "dependent_sites": rec.dependent_sites,
+        "link_name_ab": rec.link_name_ab,
+        "link_name_ba": rec.link_name_ba,
+        "status": rec.status,
+        "remarks": rec.remarks,
+        "link_type": rec.link_type,
+        "max_actual_capacity_mbps": rec.max_actual_capacity_mbps,
+        "media_type": rec.media_type,
+        "modulation": rec.modulation,
+        "channel_width": rec.channel_width,
+        "max_planned_capacity_mbps": rec.max_planned_capacity_mbps,
+        "pba_site_id": rec.pba_site_id,
+        "idu_type_model": rec.idu_type_model,
+        "mgmt_ip_a": rec.mgmt_ip_a,
+        "mgmt_ip_b": rec.mgmt_ip_b,
+        "max4_avg_mbps": rec.max4_avg_mbps,
+        "max4_avg_pct": rec.max4_avg_pct,
+        "max4_avg_category": rec.max4_avg_category,
+        "max_week_mbps": rec.max_week_mbps,
+        "max_week_pct": rec.max_week_pct,
+        "max_week_category": rec.max_week_category,
+        "report_remark": rec.report_remark,
+        "issue_type": rec.issue_type,
+        "actual_status": rec.actual_status,
+        "is_high_utilization": rec.is_high_utilization,
+        "has_reported_issue": rec.has_reported_issue,
+    }
+
+
 def _serialize_protection(rec: MwProtectionTrackerRecord) -> dict:
     return {
         "id": rec.id,
@@ -172,6 +214,20 @@ def get_tracker_database_status(
         or 0
     )
 
+    wu_total = db.query(func.count(MwUtilizationRecord.id)).scalar() or 0
+    wu_over = (
+        db.query(func.count(MwUtilizationRecord.id))
+        .filter(MwUtilizationRecord.is_high_utilization.is_(True))
+        .scalar()
+        or 0
+    )
+    wu_issues = (
+        db.query(func.count(MwUtilizationRecord.id))
+        .filter(MwUtilizationRecord.has_reported_issue.is_(True))
+        .scalar()
+        or 0
+    )
+
     prot_total = db.query(func.count(MwProtectionTrackerRecord.id)).scalar() or 0
     prot_active = (
         db.query(func.count(MwProtectionTrackerRecord.id))
@@ -182,6 +238,8 @@ def get_tracker_database_status(
 
     def format_batch(key: str, total: int, active: int, extra: dict | None = None):
         b = batches.get(key)
+        if not b and key == "weekly_utilization":
+            b = batches.get("utilization")
         res = {
             "tracker_type": key,
             "total_rows": total,
@@ -203,6 +261,15 @@ def get_tracker_database_status(
             hu_total,
             hu_active,
             {"reported_issue_rows": hu_issues},
+        ),
+        "weekly_utilization": format_batch(
+            "weekly_utilization",
+            wu_total,
+            wu_over,
+            {
+                "under_utilized_rows": max(0, wu_total - wu_over),
+                "reported_issue_rows": wu_issues,
+            },
         ),
         "protection_tracker": format_batch("protection_tracker", prot_total, prot_active),
     }
@@ -322,12 +389,117 @@ def list_protection_tracker_records(
     }
 
 
+@router.get("/utilization-check")
+def check_all_link_utilization(
+    q: str | None = Query(default=None, max_length=120),
+    usage_filter: str = Query(default="all", pattern="^(all|over|under|issue)$"),
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    """
+    Dedicated Utilization Check endpoint:
+    Returns ALL matching radio links (both over-utilized >=70% and under-utilized <70%)
+    from MW Weekly Utilization Report, plus matching High Utilization Tracker rows.
+    """
+    del current_user
+
+    base_q = db.query(MwUtilizationRecord)
+    hu_rows: list[MwHighUtilizationRecord] = []
+
+    if q and q.strip():
+        normalized = q.strip().upper()
+        token_like = f"% {normalized} %"
+        raw_like = f"%{q.strip()}%"
+        base_q = base_q.filter(
+            or_(
+                MwUtilizationRecord.searchable_sites.ilike(token_like),
+                MwUtilizationRecord.site_a.ilike(raw_like),
+                MwUtilizationRecord.site_b.ilike(raw_like),
+                MwUtilizationRecord.link_name_ab.ilike(raw_like),
+                MwUtilizationRecord.link_name_ba.ilike(raw_like),
+                MwUtilizationRecord.pba_site_id.ilike(raw_like),
+                MwUtilizationRecord.township.ilike(raw_like),
+                MwUtilizationRecord.state_province.ilike(raw_like),
+                MwUtilizationRecord.zone.ilike(raw_like),
+                MwUtilizationRecord.tx_vendor.ilike(raw_like),
+                MwUtilizationRecord.ring_id.ilike(raw_like),
+            )
+        )
+        hu_rows = (
+            db.query(MwHighUtilizationRecord)
+            .filter(
+                or_(
+                    MwHighUtilizationRecord.searchable_sites.ilike(token_like),
+                    MwHighUtilizationRecord.link_id.ilike(raw_like),
+                    MwHighUtilizationRecord.link_ba.ilike(raw_like),
+                    MwHighUtilizationRecord.mw_reroute_link_id.ilike(raw_like),
+                    MwHighUtilizationRecord.tx_zone.ilike(raw_like),
+                    MwHighUtilizationRecord.vendor.ilike(raw_like),
+                )
+            )
+            .order_by(
+                desc(MwHighUtilizationRecord.has_reported_issue),
+                desc(MwHighUtilizationRecord.is_high_utilization),
+                MwHighUtilizationRecord.id,
+            )
+            .limit(200)
+            .all()
+        )
+
+    total_links = base_q.count()
+    over_utilized = base_q.filter(MwUtilizationRecord.is_high_utilization.is_(True)).count()
+    under_utilized = max(0, total_links - over_utilized)
+    reported_issues = base_q.filter(MwUtilizationRecord.has_reported_issue.is_(True)).count()
+
+    filtered_q = base_q
+    if usage_filter == "over":
+        filtered_q = filtered_q.filter(MwUtilizationRecord.is_high_utilization.is_(True))
+    elif usage_filter == "under":
+        filtered_q = filtered_q.filter(MwUtilizationRecord.is_high_utilization.is_(False))
+    elif usage_filter == "issue":
+        filtered_q = filtered_q.filter(MwUtilizationRecord.has_reported_issue.is_(True))
+
+    filtered_total = filtered_q.count()
+    rows = (
+        filtered_q.order_by(
+            desc(MwUtilizationRecord.is_high_utilization),
+            desc(MwUtilizationRecord.max_week_pct).nullslast(),
+            MwUtilizationRecord.id,
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "query": q.strip() if q else "",
+        "usage_filter": usage_filter,
+        "summary": {
+            "total_links": total_links,
+            "over_utilized": over_utilized,
+            "under_utilized": under_utilized,
+            "reported_issues": reported_issues,
+            "filtered_total": filtered_total,
+            "high_utilization_tracker_matches": len(hu_rows),
+        },
+        "records": [_serialize_weekly_util(r) for r in rows],
+        "high_utilization_records": [_serialize_high_util(r) for r in hu_rows],
+    }
+
+
 @router.get("/lookup")
 def lookup_site_issues(
     site_id: str = Query(..., min_length=2, max_length=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_client_or_admin),
 ):
+    """
+    1-Click Site Issue Check:
+    Only returns over-utilized (>=70%) or reported-issue links from MW Weekly Utilization Report.
+    Under-utilized (<70%) links are intentionally excluded here and viewed on the Utilization Check page.
+    """
     del current_user
 
     normalized = site_id.strip().upper()
@@ -382,6 +554,31 @@ def lookup_site_issues(
         .all()
     )
 
+    wu_all_rows = (
+        db.query(MwUtilizationRecord)
+        .filter(
+            or_(
+                MwUtilizationRecord.searchable_sites.ilike(token_like),
+                MwUtilizationRecord.site_a.ilike(raw_like),
+                MwUtilizationRecord.site_b.ilike(raw_like),
+                MwUtilizationRecord.pba_site_id.ilike(raw_like),
+                MwUtilizationRecord.link_name_ab.ilike(raw_like),
+                MwUtilizationRecord.link_name_ba.ilike(raw_like),
+            )
+        )
+        .order_by(
+            desc(MwUtilizationRecord.has_reported_issue),
+            desc(MwUtilizationRecord.is_high_utilization),
+            desc(MwUtilizationRecord.max_week_pct).nullslast(),
+        )
+        .all()
+    )
+
+    # Site Issue Check page ONLY shows weekly utilization links >= 70% or with reported issues
+    wu_issue_rows = [
+        r for r in wu_all_rows if r.is_high_utilization or r.has_reported_issue
+    ]
+
     prot_rows = (
         db.query(MwProtectionTrackerRecord)
         .filter(
@@ -410,17 +607,28 @@ def lookup_site_issues(
     hu_active_count = sum(1 for r in hu_rows if r.is_high_utilization)
     hu_issue_count = sum(1 for r in hu_rows if r.has_reported_issue)
 
+    wu_over_serialized = [_serialize_weekly_util(r) for r in wu_issue_rows]
+    wu_over_count = sum(1 for r in wu_issue_rows if r.is_high_utilization)
+    wu_reported_issue_count = sum(1 for r in wu_issue_rows if r.has_reported_issue)
+
     active_prot = [_serialize_protection(r) for r in prot_rows if r.is_active_issue]
     working_prot = [_serialize_protection(r) for r in prot_rows if not r.is_active_issue]
 
-    total_records_found = len(issue_rows) + len(rsl_rows) + len(hu_rows) + len(prot_rows)
-    total_active_issues = (
-        len(active_issues) + len(active_rsl) + hu_issue_count + len(active_prot)
+    total_records_found = (
+        len(issue_rows) + len(rsl_rows) + len(hu_rows) + len(wu_all_rows) + len(prot_rows)
     )
+    total_active_issues = (
+        len(active_issues)
+        + len(active_rsl)
+        + hu_issue_count
+        + wu_reported_issue_count
+        + len(active_prot)
+    )
+    total_high_util_warnings = hu_active_count + wu_over_count
 
     if total_active_issues > 0:
         verdict = "ISSUE"
-    elif hu_active_count > 0:
+    elif total_high_util_warnings > 0:
         verdict = "WARNING"
     elif total_records_found == 0:
         verdict = "NOT_FOUND"
@@ -440,6 +648,8 @@ def lookup_site_issues(
             "high_utilization_total": len(hu_serialized),
             "high_utilization_active": hu_active_count,
             "high_utilization_reported_issues": hu_issue_count,
+            "weekly_utilization_over_70": wu_over_count,
+            "weekly_utilization_total_links": len(wu_all_rows),
             "protection_tracker_active": len(active_prot),
             "protection_tracker_working": len(working_prot),
         },
@@ -453,6 +663,10 @@ def lookup_site_issues(
         },
         "high_utilization": {
             "links": hu_serialized,
+        },
+        "weekly_utilization": {
+            "issues": wu_over_serialized,
+            "total_links_for_site": len(wu_all_rows),
         },
         "protection_tracker": {
             "active": active_prot,
@@ -470,17 +684,18 @@ async def import_tracker_excel(
 ):
     tracker_key = tracker_type.strip().lower()
     if tracker_key == "utilization":
-        tracker_key = "high_utilization"
+        tracker_key = "weekly_utilization"
 
     if tracker_key not in {
         "issue_tracker",
         "rsl_tracker",
         "high_utilization",
+        "weekly_utilization",
         "protection_tracker",
     }:
         raise HTTPException(
             status_code=400,
-            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, high_utilization, protection_tracker",
+            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, high_utilization, weekly_utilization, protection_tracker",
         )
 
     if not file.filename or not file.filename.lower().endswith((".xlsx", ".xlsm")):
@@ -502,6 +717,10 @@ async def import_tracker_excel(
         elif tracker_key == "high_utilization":
             sheet_name, rows = parse_high_utilization_excel(content)
             model_cls = MwHighUtilizationRecord
+            active_count = sum(1 for r in rows if r["is_high_utilization"])
+        elif tracker_key == "weekly_utilization":
+            sheet_name, rows = parse_weekly_utilization_excel(content)
+            model_cls = MwUtilizationRecord
             active_count = sum(1 for r in rows if r["is_high_utilization"])
         else:
             sheet_name, rows = parse_protection_tracker_excel(content)

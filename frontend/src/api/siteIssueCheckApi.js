@@ -12,6 +12,26 @@ export async function lookupSiteIssues(siteId) {
   return data;
 }
 
+export async function fetchUtilizationCheck({
+  q = "",
+  usageFilter = "all",
+  limit = 200,
+  offset = 0,
+} = {}) {
+  const params = {
+    usage_filter: usageFilter,
+    limit,
+    offset,
+  };
+  if (q && q.trim()) {
+    params.q = q.trim();
+  }
+  const { data } = await api.get("/site-issue-check/utilization-check", {
+    params,
+  });
+  return data;
+}
+
 export async function fetchRslTrackerRecords(q = "", limit = 500) {
   const params = { limit };
   if (q && q.trim()) {

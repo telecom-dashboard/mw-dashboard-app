@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Activity,
   Database,
   FileSpreadsheet,
   Loader2,
@@ -15,11 +16,13 @@ import {
   fetchProtectionTrackerRecords,
   fetchRslTrackerRecords,
   fetchTrackerDatabaseStatus,
+  fetchUtilizationCheck,
   uploadTrackerExcel,
 } from "../../api/siteIssueCheckApi";
 import HighUtilizationTable from "../../components/siteIssue/HighUtilizationTable";
 import ProtectionTrackerTable from "../../components/siteIssue/ProtectionTrackerTable";
 import RslTrackerTable from "../../components/siteIssue/RslTrackerTable";
+import WeeklyUtilizationTable from "../../components/siteIssue/WeeklyUtilizationTable";
 
 const TRACKER_CARDS = [
   {
@@ -45,8 +48,16 @@ const TRACKER_CARDS = [
       "High utilized radio links, throughput, planning capacity, MW solutions, and WO No.",
   },
   {
-    key: "protection_tracker",
+    key: "weekly_utilization",
     number: "4",
+    title: "MW Weekly Utilization Report",
+    sheet: "MW Radio Link Utilization",
+    description:
+      "Full network weekly radio link utilization (all links: over >=70% & under <70%)",
+  },
+  {
+    key: "protection_tracker",
+    number: "5",
     title: "MW Protection Tracker",
     sheet: "MW Protection Link Status",
     description:
@@ -57,6 +68,7 @@ const TRACKER_CARDS = [
 const PREVIEW_TABS = [
   { key: "rsl_tracker", label: "RSL Tracker (19 Cols)" },
   { key: "high_utilization", label: "High Utilization (20 Cols)" },
+  { key: "weekly_utilization", label: "Weekly Utilization (All Links)" },
   { key: "protection_tracker", label: "MW Protection (16 Cols)" },
 ];
 
@@ -97,13 +109,26 @@ export default function AdminTrackerUploadPage() {
       let data;
       if (tabKey === "rsl_tracker") {
         data = await fetchRslTrackerRecords(query, 500);
+        setTableRecords(data.records || []);
+        setTableTotal(data.total || 0);
+      } else if (tabKey === "weekly_utilization") {
+        data = await fetchUtilizationCheck({
+          q: query,
+          usageFilter: "all",
+          limit: 200,
+          offset: 0,
+        });
+        setTableRecords(data.records || []);
+        setTableTotal(data.summary?.filtered_total || 0);
       } else if (tabKey === "protection_tracker") {
         data = await fetchProtectionTrackerRecords(query, 500);
+        setTableRecords(data.records || []);
+        setTableTotal(data.total || 0);
       } else {
         data = await fetchHighUtilizationRecords(query, 500);
+        setTableRecords(data.records || []);
+        setTableTotal(data.total || 0);
       }
-      setTableRecords(data.records || []);
-      setTableTotal(data.total || 0);
     } catch (err) {
       console.error("Failed to fetch tracker preview records:", err);
     } finally {
@@ -133,13 +158,16 @@ export default function AdminTrackerUploadPage() {
       const res = await uploadTrackerExcel(trackerKey, file);
       setUploadNotice({
         type: "success",
-        message: `${res.message} (${res.active_rows} active).`,
+        message: `${res.message} (${res.active_rows} ${
+          trackerKey === "weekly_utilization" ? "over >=70%" : "active"
+        }).`,
       });
       await loadDbStatus();
 
       if (
         trackerKey === "rsl_tracker" ||
         trackerKey === "high_utilization" ||
+        trackerKey === "weekly_utilization" ||
         trackerKey === "protection_tracker"
       ) {
         setActiveTab(trackerKey);
@@ -164,7 +192,7 @@ export default function AdminTrackerUploadPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-      {/* Header + 4 Upload Cards */}
+      {/* Header + 5 Upload Cards */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -173,7 +201,7 @@ export default function AdminTrackerUploadPage() {
               MW Tracker Excel Upload
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Upload updated .xlsx trackers to refresh the central PostgreSQL database for the 1-Click Site Issue Checker.
+              Upload updated .xlsx trackers to refresh the central PostgreSQL database for Site Issue Check &amp; Utilization Check.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -182,7 +210,14 @@ export default function AdminTrackerUploadPage() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-sky-700"
             >
               <SearchCheck className="h-4 w-4" />
-              Go to Site Issue Search
+              Site Issue Search
+            </Link>
+            <Link
+              to="/admin/utilization-check"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 hover:bg-sky-100"
+            >
+              <Activity className="h-4 w-4" />
+              Utilization Check
             </Link>
             <button
               type="button"
@@ -211,8 +246,8 @@ export default function AdminTrackerUploadPage() {
           </div>
         )}
 
-        {/* 4 Upload Cards */}
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {/* 5 Upload Cards */}
+        <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {TRACKER_CARDS.map((card) => {
             const stat = dbStatus?.[card.key];
             const isUploading = uploadingKey === card.key;
@@ -249,6 +284,8 @@ export default function AdminTrackerUploadPage() {
                       <span className="text-slate-500">
                         {card.key === "high_utilization"
                           ? "Active High Util:"
+                          : card.key === "weekly_utilization"
+                          ? "Over >=70%:"
                           : card.key === "protection_tracker"
                           ? "Down / Partial:"
                           : "Active Issues:"}
@@ -262,6 +299,14 @@ export default function AdminTrackerUploadPage() {
                         <span className="text-slate-500">With Issue Type:</span>
                         <span className="font-semibold text-amber-700">
                           {stat?.reported_issue_rows?.toLocaleString() ?? 0}
+                        </span>
+                      </div>
+                    )}
+                    {card.key === "weekly_utilization" && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Under &lt;70%:</span>
+                        <span className="font-semibold text-emerald-700">
+                          {stat?.under_utilized_rows?.toLocaleString() ?? 0}
                         </span>
                       </div>
                     )}
@@ -338,7 +383,7 @@ export default function AdminTrackerUploadPage() {
                 type="text"
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filter LinkID, SVLAN, Vendor, Status..."
+                placeholder="Filter Site ID, LinkID, SVLAN, Vendor..."
                 className="w-64 rounded-lg border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
               />
             </div>
@@ -357,6 +402,11 @@ export default function AdminTrackerUploadPage() {
             <RslTrackerTable
               records={tableRecords}
               emptyMessage="No RSL Tracker data uploaded yet. Upload MW RSL Tracker above."
+            />
+          ) : activeTab === "weekly_utilization" ? (
+            <WeeklyUtilizationTable
+              records={tableRecords}
+              emptyMessage="No MW Weekly Utilization Report uploaded yet. Upload MW Utilization Weekly Report above."
             />
           ) : activeTab === "protection_tracker" ? (
             <ProtectionTrackerTable

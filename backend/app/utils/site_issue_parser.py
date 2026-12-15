@@ -15,8 +15,8 @@ SHEET_TARGETS = {
     "issue_tracker": "Issue Tracker",
     "rsl_tracker": "Details",
     "high_utilization": "High Utilized Link",
+    "weekly_utilization": "MW Radio Link Utilization",
     "protection_tracker": "MW Protection Link Status",
-    "utilization": "MW Radio Link Utilization",
 }
 
 
@@ -421,16 +421,162 @@ def parse_high_utilization_excel(content: bytes) -> tuple[str, list[dict[str, An
         wb.close()
 
 
+def parse_weekly_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
+    """
+    Parse MW Utilization Weekly Report -> 'MW Radio Link Utilization' sheet.
+    Stores ALL links (both over-utilized >=70% and under-utilized <70%).
+    """
+    wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        ws, matched_name = _find_sheet(wb, SHEET_TARGETS["weekly_utilization"])
+        rows_iter = ws.iter_rows(values_only=True)
+
+        top_row = None
+        sub_row = None
+        prev_row = None
+        for idx, row in enumerate(rows_iter, start=1):
+            norm_cells = [normalize_header(c) for c in row]
+            if "sitea" in norm_cells and "siteb" in norm_cells:
+                top_row = prev_row or ()
+                sub_row = row
+                break
+            prev_row = row
+            if idx >= 10:
+                break
+
+        if not sub_row:
+            raise ValueError("Could not locate header row in 'MW Radio Link Utilization' sheet.")
+
+        sub_idx: dict[str, int] = {}
+        for i, val in enumerate(sub_row):
+            key = normalize_header(val)
+            if key and key not in sub_idx:
+                sub_idx[key] = i
+
+        max4_start = None
+        maxweek_start = None
+        remark_idx = None
+        issue_type_idx = None
+        actual_status_idx = None
+
+        for i, val in enumerate(top_row):
+            key = normalize_header(val)
+            if "max4valueaverage" in key:
+                max4_start = i
+            elif "maxofweek" in key:
+                maxweek_start = i
+            elif key == "remark":
+                remark_idx = i
+            elif key == "issuetype":
+                issue_type_idx = i
+            elif key == "actualstatus":
+                actual_status_idx = i
+
+        def find_triple(start_hint: int | None) -> tuple[int | None, int | None, int | None]:
+            if start_hint is None:
+                return (None, None, None)
+            window_start = max(0, start_hint - 2)
+            window_end = min(len(sub_row), start_hint + 4)
+            mbps_i = pct_i = cat_i = None
+            for j in range(window_start, window_end):
+                txt = str(sub_row[j] or "").strip().lower()
+                if txt == "mbps" and mbps_i is None:
+                    mbps_i = j
+                elif txt == "%" and pct_i is None:
+                    pct_i = j
+                elif "category" in txt and cat_i is None:
+                    cat_i = j
+            return (mbps_i, pct_i, cat_i)
+
+        max4_mbps_i, max4_pct_i, max4_cat_i = find_triple(max4_start)
+        maxw_mbps_i, maxw_pct_i, maxw_cat_i = find_triple(maxweek_start)
+
+        def get_sub(row: tuple, *aliases: str):
+            for alias in aliases:
+                i = sub_idx.get(alias)
+                if i is not None and i < len(row):
+                    return row[i]
+            return None
+
+        def get_at(row: tuple, i: int | None):
+            if i is None or i >= len(row):
+                return None
+            return row[i]
+
+        zone_idx = sub_idx.get("zone")
+        if zone_idx is None and len(sub_row) > 5 and not clean_str(sub_row[5]):
+            zone_idx = 5
+
+        records: list[dict[str, Any]] = []
+        for row in rows_iter:
+            site_a = clean_str(get_sub(row, "sitea"))
+            site_b = clean_str(get_sub(row, "siteb"))
+            link_ab = clean_str(get_sub(row, "mwradiolinknamesiteasiteb"))
+            pba_site_id = clean_str(get_sub(row, "pbasiteid"))
+            if not any((site_a, site_b, link_ab, pba_site_id)):
+                continue
+
+            max4_avg_mbps = clean_float(get_at(row, max4_mbps_i))
+            max4_avg_pct = normalize_pct(get_at(row, max4_pct_i))
+            max4_avg_cat = clean_str(get_at(row, max4_cat_i))
+
+            max_week_mbps = clean_float(get_at(row, maxw_mbps_i))
+            max_week_pct = normalize_pct(get_at(row, maxw_pct_i))
+            max_week_cat = clean_str(get_at(row, maxw_cat_i))
+
+            report_remark = clean_str(get_at(row, remark_idx))
+            issue_type = clean_str(get_at(row, issue_type_idx))
+            actual_status = clean_str(get_at(row, actual_status_idx))
+
+            records.append(
+                {
+                    "row_no": clean_str(get_sub(row, "no")),
+                    "site_a": site_a,
+                    "site_b": site_b,
+                    "state_province": clean_str(get_sub(row, "stateprovience", "stateprovince")),
+                    "township": clean_str(get_sub(row, "township")),
+                    "zone": clean_str(get_at(row, zone_idx)),
+                    "ring_id": clean_str(get_sub(row, "ringidspanname")),
+                    "tx_vendor": clean_str(get_sub(row, "txvendor", "vendor")),
+                    "dependent_sites": clean_str(get_sub(row, "dependentsites")),
+                    "link_name_ab": link_ab,
+                    "link_name_ba": clean_str(get_sub(row, "mwradiolinknamesitebsitea")),
+                    "status": clean_str(get_sub(row, "status")),
+                    "remarks": clean_str(get_sub(row, "remarks")),
+                    "link_type": clean_str(get_sub(row, "linktype102040", "linktype")),
+                    "max_actual_capacity_mbps": clean_num_str(get_sub(row, "linkmaxactualcapacitymbps")),
+                    "media_type": clean_str(get_sub(row, "mediatypefibermicrowave", "mediatype")),
+                    "modulation": clean_str(
+                        get_sub(row, "modulationqpsk32qam64qam128qam256qam1024qam", "modulation")
+                    ),
+                    "channel_width": clean_str(
+                        get_sub(row, "channelwidthmhz7mhz14mhz28mhz56mhz110mhz", "channelwidth")
+                    ),
+                    "max_planned_capacity_mbps": clean_num_str(get_sub(row, "linkmaxplannedcapacitymbps")),
+                    "pba_site_id": pba_site_id,
+                    "idu_type_model": clean_str(get_sub(row, "mwidutypewithmodel")),
+                    "mgmt_ip_a": clean_str(get_sub(row, "managementipofmwenda")),
+                    "mgmt_ip_b": clean_str(get_sub(row, "managementipofmwendb")),
+                    "max4_avg_mbps": max4_avg_mbps,
+                    "max4_avg_pct": max4_avg_pct,
+                    "max4_avg_category": max4_avg_cat,
+                    "max_week_mbps": max_week_mbps,
+                    "max_week_pct": max_week_pct,
+                    "max_week_category": max_week_cat,
+                    "report_remark": report_remark,
+                    "issue_type": issue_type,
+                    "actual_status": actual_status,
+                    "is_high_utilization": is_high_util(max_week_pct, max4_avg_pct, max_week_cat or max4_avg_cat),
+                    "has_reported_issue": has_util_issue(issue_type, actual_status),
+                    "searchable_sites": extract_site_tokens(site_a, site_b, pba_site_id, link_ab),
+                }
+            )
+        return matched_name, records
+    finally:
+        wb.close()
+
+
 def parse_protection_tracker_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
-    """
-    Parse MW Protection Paths Status Tracker -> 'MW Protection Link Status' sheet.
-    Extracts all 16 required columns:
-      SVLAN, POP to POP Paths, Point to Point Peering, MW Link(A-B), Unique Link ID,
-      MW Vendor, Config, Plan Capacity, Report Capacity, Min Capacity On MW Paths,
-      MW Link Status, Owner, RCA, ISIS Protocol Status (IP Team Update),
-      MW Remark, IP / MW Remark
-    Forward-fills merged SVLAN values within the same POP to POP Paths group.
-    """
     wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         ws, matched_name = _find_sheet(wb, SHEET_TARGETS["protection_tracker"])

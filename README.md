@@ -4,12 +4,14 @@ Centralized Microwave (MW) Operations Dashboard and **1-Click Site Issue Checker
 
 ## Key Features
 
-- **1-Click Site Issue Checker (Search Page)**: `/admin/site-issue-check` and `/client/site-issue-check` — enter any Site ID to check all 4 MW trackers simultaneously with instant color-coded verdicts (`ACTIVE ISSUE FOUND`, `HIGH UTILIZATION WARNING`, `NO ACTIVE ISSUE`, `SITE NOT FOUND`).
+- **1-Click Site Issue Checker (Search Page)**: `/admin/site-issue-check` and `/client/site-issue-check` — enter any Site ID to check all 5 MW trackers simultaneously (Weekly Utilization shows `>=70%` / reported issues only) with instant color-coded verdicts (`ACTIVE ISSUE FOUND`, `HIGH UTILIZATION WARNING`, `NO ACTIVE ISSUE`, `SITE NOT FOUND`).
+- **MW Link Utilization Check Page (All Links)**: `/admin/utilization-check` and `/client/utilization-check` — search and filter all MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) from the Weekly Utilization Report alongside High Utilization Tracker matches.
 - **Dedicated Admin Tracker Upload Page**: `/admin/site-issue-upload` — upload updated `.xlsx` trackers directly to PostgreSQL without opening Excel, with tabbed live previews and filters:
   1. **MW Issue Tracker** (`Issue Tracker` sheet)
   2. **MW RSL Issue Tracker** (`Details` sheet — 19 columns)
   3. **High Utilization Tracker** (`High Utilized Link` sheet — 20 columns)
-  4. **MW Protection Tracker** (`MW Protection Link Status` sheet — 16 columns)
+  4. **MW Weekly Utilization Report** (`MW Radio Link Utilization` sheet — all radio links)
+  5. **MW Protection Tracker** (`MW Protection Link Status` sheet — 16 columns)
 - **Network Ops Modules**: Topology, Microwave Link Budgets, Site Connectivity, Site Dependency, Link Level, Client Page Builder, Role-Based Users (`admin` / `client`), and Audit Logs.
 
 ## Repo Layout

@@ -9,6 +9,7 @@ import {
   ScrollText,
   Files,
   SearchCheck,
+  Activity,
   Upload,
 } from "lucide-react";
 
@@ -28,11 +29,18 @@ export const adminMenuItems = [
     order: 2,
   },
   {
+    label: "Utilization Check",
+    path: "/admin/utilization-check",
+    icon: Activity,
+    visible: true,
+    order: 3,
+  },
+  {
     label: "Tracker Upload",
     path: "/admin/site-issue-upload",
     icon: Upload,
     visible: true,
-    order: 3,
+    order: 4,
   },
   {
     label: "Topology",
