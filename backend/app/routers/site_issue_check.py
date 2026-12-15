@@ -8,18 +8,18 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.site_issue_tracker import (
+    MwHighUtilizationRecord,
     MwIssueTrackerRecord,
     MwRslTrackerRecord,
-    MwUtilizationRecord,
     TrackerImportBatch,
 )
 from app.models.user import User
 from app.routers.auth import require_admin, require_client_or_admin
 from app.utils.audit import create_audit_log
 from app.utils.site_issue_parser import (
+    parse_high_utilization_excel,
     parse_issue_tracker_excel,
     parse_rsl_tracker_excel,
-    parse_utilization_excel,
 )
 
 router = APIRouter(prefix="/site-issue-check", tags=["Site Issue Check"])
@@ -80,37 +80,29 @@ def _serialize_rsl(rec: MwRslTrackerRecord) -> dict:
     }
 
 
-def _serialize_util(rec: MwUtilizationRecord) -> dict:
+def _serialize_high_util(rec: MwHighUtilizationRecord) -> dict:
     return {
         "id": rec.id,
-        "row_no": rec.row_no,
-        "site_a": rec.site_a,
-        "site_b": rec.site_b,
-        "state_province": rec.state_province,
-        "township": rec.township,
-        "zone": rec.zone,
-        "ring_id": rec.ring_id,
-        "tx_vendor": rec.tx_vendor,
-        "dependent_sites": rec.dependent_sites,
-        "link_name_ab": rec.link_name_ab,
-        "status": rec.status,
-        "remarks": rec.remarks,
-        "link_type": rec.link_type,
-        "max_actual_capacity_mbps": rec.max_actual_capacity_mbps,
-        "max_planned_capacity_mbps": rec.max_planned_capacity_mbps,
-        "pba_site_id": rec.pba_site_id,
-        "idu_type_model": rec.idu_type_model,
-        "mgmt_ip_a": rec.mgmt_ip_a,
-        "mgmt_ip_b": rec.mgmt_ip_b,
-        "max4_avg_mbps": rec.max4_avg_mbps,
-        "max4_avg_pct": rec.max4_avg_pct,
-        "max4_avg_category": rec.max4_avg_category,
-        "max_week_mbps": rec.max_week_mbps,
-        "max_week_pct": rec.max_week_pct,
-        "max_week_category": rec.max_week_category,
-        "report_remark": rec.report_remark,
+        "link_id": rec.link_id,
+        "link_ba": rec.link_ba,
+        "tx_zone": rec.tx_zone,
+        "vendor": rec.vendor,
+        "capacity": rec.capacity,
+        "bandwidth": rec.bandwidth,
+        "identified_week": rec.identified_week,
+        "capacity_of_link": rec.capacity_of_link,
+        "throughput_mbps": rec.throughput_mbps,
+        "planning_capacity": rec.planning_capacity,
+        "utilization_status": rec.utilization_status,
+        "planning_utilization": rec.planning_utilization,
+        "case_close_week_no": rec.case_close_week_no,
+        "mw_project_planning": rec.mw_project_planning,
+        "mw_solution_final": rec.mw_solution_final,
+        "mw_reroute_link_id": rec.mw_reroute_link_id,
+        "mw_solution_temporary": rec.mw_solution_temporary,
         "issue_type": rec.issue_type,
-        "actual_status": rec.actual_status,
+        "issue_closed_date": rec.issue_closed_date,
+        "wo_no": rec.wo_no,
         "is_high_utilization": rec.is_high_utilization,
         "has_reported_issue": rec.has_reported_issue,
     }
@@ -141,16 +133,16 @@ def get_tracker_database_status(
         or 0
     )
 
-    util_total = db.query(func.count(MwUtilizationRecord.id)).scalar() or 0
-    util_high = (
-        db.query(func.count(MwUtilizationRecord.id))
-        .filter(MwUtilizationRecord.is_high_utilization.is_(True))
+    hu_total = db.query(func.count(MwHighUtilizationRecord.id)).scalar() or 0
+    hu_active = (
+        db.query(func.count(MwHighUtilizationRecord.id))
+        .filter(MwHighUtilizationRecord.is_high_utilization.is_(True))
         .scalar()
         or 0
     )
-    util_issues = (
-        db.query(func.count(MwUtilizationRecord.id))
-        .filter(MwUtilizationRecord.has_reported_issue.is_(True))
+    hu_issues = (
+        db.query(func.count(MwHighUtilizationRecord.id))
+        .filter(MwHighUtilizationRecord.has_reported_issue.is_(True))
         .scalar()
         or 0
     )
@@ -173,12 +165,53 @@ def get_tracker_database_status(
     return {
         "issue_tracker": format_batch("issue_tracker", issue_total, issue_active),
         "rsl_tracker": format_batch("rsl_tracker", rsl_total, rsl_active),
-        "utilization": format_batch(
-            "utilization",
-            util_total,
-            util_issues,
-            {"high_utilization_rows": util_high},
+        "high_utilization": format_batch(
+            "high_utilization",
+            hu_total,
+            hu_active,
+            {"reported_issue_rows": hu_issues},
         ),
+    }
+
+
+@router.get("/high-utilization")
+def list_high_utilization_records(
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=500, ge=1, le=2000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    del current_user
+
+    query = db.query(MwHighUtilizationRecord)
+    if q and q.strip():
+        raw_like = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                MwHighUtilizationRecord.link_id.ilike(raw_like),
+                MwHighUtilizationRecord.link_ba.ilike(raw_like),
+                MwHighUtilizationRecord.tx_zone.ilike(raw_like),
+                MwHighUtilizationRecord.vendor.ilike(raw_like),
+                MwHighUtilizationRecord.utilization_status.ilike(raw_like),
+                MwHighUtilizationRecord.issue_type.ilike(raw_like),
+                MwHighUtilizationRecord.wo_no.ilike(raw_like),
+                MwHighUtilizationRecord.mw_reroute_link_id.ilike(raw_like),
+            )
+        )
+
+    rows = (
+        query.order_by(
+            desc(MwHighUtilizationRecord.has_reported_issue),
+            desc(MwHighUtilizationRecord.is_high_utilization),
+            MwHighUtilizationRecord.id,
+        )
+        .limit(limit)
+        .all()
+    )
+    total = query.count()
+    return {
+        "total": total,
+        "records": [_serialize_high_util(r) for r in rows],
     }
 
 
@@ -194,7 +227,6 @@ def lookup_site_issues(
     if len(normalized) < 2:
         raise HTTPException(status_code=400, detail="Please enter a valid Site ID.")
 
-    # Exact token match (padded with spaces) OR substring match on raw columns
     token_like = f"% {normalized} %"
     raw_like = f"%{normalized}%"
 
@@ -225,21 +257,20 @@ def lookup_site_issues(
         .all()
     )
 
-    util_rows = (
-        db.query(MwUtilizationRecord)
+    hu_rows = (
+        db.query(MwHighUtilizationRecord)
         .filter(
             or_(
-                MwUtilizationRecord.searchable_sites.ilike(token_like),
-                MwUtilizationRecord.site_a.ilike(raw_like),
-                MwUtilizationRecord.site_b.ilike(raw_like),
-                MwUtilizationRecord.pba_site_id.ilike(raw_like),
-                MwUtilizationRecord.link_name_ab.ilike(raw_like),
+                MwHighUtilizationRecord.searchable_sites.ilike(token_like),
+                MwHighUtilizationRecord.link_id.ilike(raw_like),
+                MwHighUtilizationRecord.link_ba.ilike(raw_like),
+                MwHighUtilizationRecord.mw_reroute_link_id.ilike(raw_like),
             )
         )
         .order_by(
-            desc(MwUtilizationRecord.has_reported_issue),
-            desc(MwUtilizationRecord.is_high_utilization),
-            desc(MwUtilizationRecord.max_week_pct),
+            desc(MwHighUtilizationRecord.has_reported_issue),
+            desc(MwHighUtilizationRecord.is_high_utilization),
+            MwHighUtilizationRecord.id,
         )
         .all()
     )
@@ -250,16 +281,16 @@ def lookup_site_issues(
     active_rsl = [_serialize_rsl(r) for r in rsl_rows if r.is_active_issue]
     closed_rsl = [_serialize_rsl(r) for r in rsl_rows if not r.is_active_issue]
 
-    util_serialized = [_serialize_util(r) for r in util_rows]
-    util_issue_count = sum(1 for r in util_rows if r.has_reported_issue)
-    util_high_count = sum(1 for r in util_rows if r.is_high_utilization)
+    hu_serialized = [_serialize_high_util(r) for r in hu_rows]
+    hu_active_count = sum(1 for r in hu_rows if r.is_high_utilization)
+    hu_issue_count = sum(1 for r in hu_rows if r.has_reported_issue)
 
-    total_records_found = len(issue_rows) + len(rsl_rows) + len(util_rows)
-    total_active_issues = len(active_issues) + len(active_rsl) + util_issue_count
+    total_records_found = len(issue_rows) + len(rsl_rows) + len(hu_rows)
+    total_active_issues = len(active_issues) + len(active_rsl) + hu_issue_count
 
     if total_active_issues > 0:
         verdict = "ISSUE"
-    elif util_high_count > 0:
+    elif hu_active_count > 0:
         verdict = "WARNING"
     elif total_records_found == 0:
         verdict = "NOT_FOUND"
@@ -276,9 +307,9 @@ def lookup_site_issues(
             "issue_tracker_closed": len(closed_issues),
             "rsl_tracker_active": len(active_rsl),
             "rsl_tracker_closed": len(closed_rsl),
-            "utilization_total": len(util_serialized),
-            "utilization_high": util_high_count,
-            "utilization_reported_issues": util_issue_count,
+            "high_utilization_total": len(hu_serialized),
+            "high_utilization_active": hu_active_count,
+            "high_utilization_reported_issues": hu_issue_count,
         },
         "issue_tracker": {
             "active": active_issues,
@@ -288,8 +319,8 @@ def lookup_site_issues(
             "active": active_rsl,
             "closed": closed_rsl,
         },
-        "utilization": {
-            "links": util_serialized,
+        "high_utilization": {
+            "links": hu_serialized,
         },
     }
 
@@ -302,10 +333,13 @@ async def import_tracker_excel(
     current_user: User = Depends(require_admin),
 ):
     tracker_key = tracker_type.strip().lower()
-    if tracker_key not in {"issue_tracker", "rsl_tracker", "utilization"}:
+    if tracker_key == "utilization":
+        tracker_key = "high_utilization"
+
+    if tracker_key not in {"issue_tracker", "rsl_tracker", "high_utilization"}:
         raise HTTPException(
             status_code=400,
-            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, utilization",
+            detail="Invalid tracker_type. Must be one of: issue_tracker, rsl_tracker, high_utilization",
         )
 
     if not file.filename or not file.filename.lower().endswith((".xlsx", ".xlsm")):
@@ -325,9 +359,9 @@ async def import_tracker_excel(
             model_cls = MwRslTrackerRecord
             active_count = sum(1 for r in rows if r["is_active_issue"])
         else:
-            sheet_name, rows = parse_utilization_excel(content)
-            model_cls = MwUtilizationRecord
-            active_count = sum(1 for r in rows if r["has_reported_issue"] or r["is_high_utilization"])
+            sheet_name, rows = parse_high_utilization_excel(content)
+            model_cls = MwHighUtilizationRecord
+            active_count = sum(1 for r in rows if r["is_high_utilization"])
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

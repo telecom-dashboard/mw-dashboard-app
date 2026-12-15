@@ -12,6 +12,17 @@ export async function lookupSiteIssues(siteId) {
   return data;
 }
 
+export async function fetchHighUtilizationRecords(q = "", limit = 500) {
+  const params = { limit };
+  if (q && q.trim()) {
+    params.q = q.trim();
+  }
+  const { data } = await api.get("/site-issue-check/high-utilization", {
+    params,
+  });
+  return data;
+}
+
 export async function uploadTrackerExcel(trackerType, file) {
   const formData = new FormData();
   formData.append("file", file);

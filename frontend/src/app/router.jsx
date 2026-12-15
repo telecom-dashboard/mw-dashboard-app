@@ -17,6 +17,7 @@ import AdminLinkLevelPage from "../pages/admin/AdminLinkLevelPage";
 import AdminUsersPage from "../pages/admin/AdminUsersPage";
 import AdminAuditLogsPage from "../pages/admin/AdminAuditLogsPage";
 import AdminClientPageBuilder from "../pages/admin/AdminClientPageBuilder";
+import AdminTrackerUploadPage from "../pages/admin/AdminTrackerUploadPage";
 
 import ClientHomePage from "../pages/client/ClientHomePage";
 import ClientDynamicPage from "../pages/client/ClientDynamicPage";
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <AdminDashboard /> },
       { path: "site-issue-check", element: <SiteIssueCheckPage /> },
+      { path: "site-issue-upload", element: <AdminTrackerUploadPage /> },
       { path: "topology", element: <AdminTopologyPage /> },
       {
         path: "microwave-link-budgets",

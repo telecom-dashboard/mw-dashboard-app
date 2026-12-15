@@ -147,3 +147,38 @@ class MwUtilizationRecord(Base):
         default=datetime.utcnow,
         nullable=False,
     )
+
+
+class MwHighUtilizationRecord(Base):
+    __tablename__ = "mw_high_utilization_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    link_id: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    link_ba: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    tx_zone: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    vendor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    capacity: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bandwidth: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    identified_week: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    capacity_of_link: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    throughput_mbps: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    planning_capacity: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    utilization_status: Mapped[str | None] = mapped_column(String(150), index=True, nullable=True)
+    planning_utilization: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    case_close_week_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    mw_project_planning: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    mw_solution_final: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mw_reroute_link_id: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    mw_solution_temporary: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    issue_type: Mapped[str | None] = mapped_column(String(255), index=True, nullable=True)
+    issue_closed_date: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    wo_no: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    is_high_utilization: Mapped[bool] = mapped_column(Boolean, default=True, index=True, nullable=False)
+    has_reported_issue: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    searchable_sites: Mapped[str] = mapped_column(Text, index=True, default="", nullable=False)
+    imported_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=datetime.utcnow,
+        nullable=False,
+    )

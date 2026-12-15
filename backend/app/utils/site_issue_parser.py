@@ -14,6 +14,7 @@ EXCEL_EPOCH = datetime(1899, 12, 30)
 SHEET_TARGETS = {
     "issue_tracker": "Issue Tracker",
     "rsl_tracker": "Details",
+    "high_utilization": "High Utilized Link",
     "utilization": "MW Radio Link Utilization",
 }
 
@@ -29,6 +30,19 @@ def clean_str(value: Any) -> str | None:
     return text
 
 
+def clean_num_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        if value != value:
+            return None
+        rounded = round(float(value), 2)
+        if rounded.is_integer():
+            return str(int(rounded))
+        return f"{rounded:.2f}".rstrip("0").rstrip(".")
+    return clean_str(value)
+
+
 def clean_date_str(value: Any) -> str | None:
     if value is None:
         return None
@@ -40,7 +54,15 @@ def clean_date_str(value: Any) -> str | None:
                 return (EXCEL_EPOCH + timedelta(days=float(value))).strftime("%Y-%m-%d")
             except Exception:
                 pass
-    return clean_str(value)
+    text = clean_str(value)
+    if text and text.isdigit():
+        num = int(text)
+        if 30000 <= num <= 70000:
+            try:
+                return (EXCEL_EPOCH + timedelta(days=float(num))).strftime("%Y-%m-%d")
+            except Exception:
+                pass
+    return text
 
 
 def clean_float(value: Any) -> float | None:
@@ -94,7 +116,6 @@ def extract_site_tokens(*values: Any) -> str:
             continue
         for match in SITE_TOKEN_PATTERN.findall(text):
             tokens.add(match)
-        # Also include cleaned hyphen/space parts for non-standard site IDs
         for part in re.split(r"[\s,;/|]+", text):
             part = part.strip("-_")
             if len(part) >= 4:
@@ -136,11 +157,11 @@ def is_high_util(max_week_pct: float | None, max4_avg_pct: float | None, categor
     return False
 
 
-def has_util_issue(issue_type: str | None, actual_status: str | None) -> bool:
+def has_util_issue(issue_type: str | None, actual_status: str | None = None) -> bool:
     for val in (issue_type, actual_status):
         if val:
             low = val.strip().lower()
-            if low and low not in {"ok", "normal", "no issue", "closed", "resolved", "-"}:
+            if low and low not in {"ok", "normal", "no issue", "closed", "resolved", "-", "0"}:
                 return True
     return False
 
@@ -293,6 +314,121 @@ def parse_rsl_tracker_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
         wb.close()
 
 
+def parse_high_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
+    """
+    Parse High Utilization Tracker-WK49.xlsx -> 'High Utilized Link' sheet.
+    Extracts the exact 20 required columns:
+      LinkID, LinkB-A, TX Zone, Vendor, Capacity, BanDZidth, Identified Week,
+      Capacity of the link, Throughput Mbps, Planning Capacity, Utilization Status,
+      Planning Utilization, Case Close Week No., MW Project/Planning,
+      MW Solution (Final), MW Reroute Link ID, MW Solution (Temporary),
+      Issue Type, Issue Closed Date., WO No.
+    """
+    wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    try:
+        ws, matched_name = _find_sheet(wb, SHEET_TARGETS["high_utilization"])
+        rows_iter = ws.iter_rows(values_only=True)
+
+        raw_header_row = None
+        norm_header_row = None
+        for idx, row in enumerate(rows_iter, start=1):
+            norm_cells = [normalize_header(c) for c in row]
+            if "linkid" in norm_cells and ("txzone" in norm_cells or "utilizationstatus" in norm_cells):
+                raw_header_row = row
+                norm_header_row = norm_cells
+                break
+            if idx >= 15:
+                break
+
+        if not norm_header_row or not raw_header_row:
+            raise ValueError("Could not locate header row in 'High Utilized Link' sheet.")
+
+        # Map first occurrence for standard columns, and exact/last for 'WO No.' (KS1 vs empty KK1 'WO. No')
+        col_idx: dict[str, int] = {}
+        wo_no_exact_idx: int | None = None
+        wo_no_last_idx: int | None = None
+
+        for i, (raw_val, norm_val) in enumerate(zip(raw_header_row, norm_header_row)):
+            if not norm_val:
+                continue
+            if norm_val not in col_idx:
+                col_idx[norm_val] = i
+            if norm_val == "wono":
+                wo_no_last_idx = i
+                if str(raw_val or "").strip().lower() == "wo no.":
+                    wo_no_exact_idx = i
+
+        wo_no_idx = wo_no_exact_idx if wo_no_exact_idx is not None else wo_no_last_idx
+
+        def get_cell(row: tuple, *aliases: str):
+            for alias in aliases:
+                i = col_idx.get(alias)
+                if i is not None and i < len(row):
+                    return row[i]
+            return None
+
+        def get_at(row: tuple, i: int | None):
+            if i is None or i >= len(row):
+                return None
+            return row[i]
+
+        records: list[dict[str, Any]] = []
+        for row in rows_iter:
+            link_id = clean_str(get_cell(row, "linkid"))
+            link_ba = clean_str(get_cell(row, "linkba"))
+            if not any((link_id, link_ba)):
+                continue
+
+            util_status = clean_str(get_cell(row, "utilizationstatus"))
+            case_close_week = clean_str(get_cell(row, "casecloseweekno"))
+            mw_reroute = clean_str(get_cell(row, "mwreroutelinkid"))
+            issue_type = clean_str(get_cell(row, "issuetype"))
+
+            plan_util_raw = get_cell(row, "planningutilization")
+            plan_util_pct = normalize_pct(plan_util_raw)
+            plan_util_str = (
+                f"{plan_util_pct}%" if plan_util_pct is not None else clean_str(plan_util_raw)
+            )
+
+            # Determine active high utilization vs closed
+            is_closed = bool(case_close_week) or (
+                bool(util_status) and "closed" in util_status.lower()
+            )
+            is_active_high_util = not is_closed
+            reported_issue = has_util_issue(issue_type)
+
+            records.append(
+                {
+                    "link_id": link_id,
+                    "link_ba": link_ba,
+                    "tx_zone": clean_str(get_cell(row, "txzone")),
+                    "vendor": clean_str(get_cell(row, "vendor")),
+                    "capacity": clean_str(get_cell(row, "capacity")),
+                    "bandwidth": clean_str(get_cell(row, "bandzidth", "bandwidth")),
+                    "identified_week": clean_str(get_cell(row, "identifiedweek")),
+                    "capacity_of_link": clean_num_str(get_cell(row, "capacityofthelink")),
+                    "throughput_mbps": clean_num_str(get_cell(row, "throughputmbps")),
+                    "planning_capacity": clean_num_str(get_cell(row, "planningcapacity")),
+                    "utilization_status": util_status,
+                    "planning_utilization": plan_util_str,
+                    "case_close_week_no": case_close_week,
+                    "mw_project_planning": clean_str(get_cell(row, "mwprojectplanning")),
+                    "mw_solution_final": clean_str(get_cell(row, "mwsolutionfinal")),
+                    "mw_reroute_link_id": mw_reroute,
+                    "mw_solution_temporary": clean_str(get_cell(row, "mwsolutiontemporary")),
+                    "issue_type": issue_type,
+                    "issue_closed_date": clean_date_str(get_cell(row, "issuecloseddate")),
+                    "wo_no": clean_str(get_at(row, wo_no_idx)),
+                    "is_high_utilization": is_active_high_util,
+                    "has_reported_issue": reported_issue,
+                    "searchable_sites": extract_site_tokens(link_id, link_ba, mw_reroute),
+                }
+            )
+        return matched_name, records
+    finally:
+        wb.close()
+
+
 def parse_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
     wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
@@ -315,14 +451,12 @@ def parse_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
         if not sub_row:
             raise ValueError("Could not locate header row in 'MW Radio Link Utilization' sheet.")
 
-        # Map metadata columns from Row 2 (sub_row)
         sub_idx: dict[str, int] = {}
         for i, val in enumerate(sub_row):
             key = normalize_header(val)
             if key and key not in sub_idx:
                 sub_idx[key] = i
 
-        # Locate far-right summary columns using Row 1 (top_row) + Row 2 (sub_row)
         max4_start = None
         maxweek_start = None
         remark_idx = None
@@ -342,12 +476,9 @@ def parse_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
             elif key == "actualstatus":
                 actual_status_idx = i
 
-        # Resolve (Mbps, %, % Category) offsets relative to summary group headers
         def find_triple(start_hint: int | None) -> tuple[int | None, int | None, int | None]:
             if start_hint is None:
                 return (None, None, None)
-            # In the sheet, the merged label 'Max 4 Value Average' may sit on the middle cell (e.g. DH1)
-            # while Row 2 has DG2=Mbps, DH2=%, DI2=% Category
             window_start = max(0, start_hint - 2)
             window_end = min(len(sub_row), start_hint + 4)
             mbps_i = pct_i = cat_i = None
@@ -376,7 +507,6 @@ def parse_utilization_excel(content: bytes) -> tuple[str, list[dict[str, Any]]]:
                 return None
             return row[i]
 
-        # Zone column (F2) is often blank in Row 2 but populated in data rows (index 5)
         zone_idx = sub_idx.get("zone")
         if zone_idx is None and len(sub_row) > 5 and not clean_str(sub_row[5]):
             zone_idx = 5

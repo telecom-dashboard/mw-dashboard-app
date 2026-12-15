@@ -6,6 +6,7 @@ from app.models.site_connectivity import SiteConnectivity
 from app.models.hybrid_page_access import HybridPageAccess
 from app.models.site_dependency import SiteDependency
 from app.models.site_issue_tracker import (
+    MwHighUtilizationRecord,
     MwIssueTrackerRecord,
     MwRslTrackerRecord,
     MwUtilizationRecord,
@@ -21,6 +22,7 @@ __all__ = [
     "SiteConnectivity",
     "HybridPageAccess",
     "SiteDependency",
+    "MwHighUtilizationRecord",
     "MwIssueTrackerRecord",
     "MwRslTrackerRecord",
     "MwUtilizationRecord",
