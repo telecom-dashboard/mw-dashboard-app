@@ -185,7 +185,7 @@ This script runs under systemd on the EC2 host. It:
 
 ## Related Docs
 
-- [docs/DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md) — Windows 10 Docker Deployment & Power-Outage Auto-Start Guide (Burmese)
+- [docs/DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md) — Windows 10 WSL2 Ubuntu + Docker Deployment & Auto-Recovery Guide (Burmese)
 - [docs/SITE_ISSUE_CHECKER_GUIDE.md](./docs/SITE_ISSUE_CHECKER_GUIDE.md) — 1-Click MW Site Issue Checker & Excel Import Guide (Burmese)
 - [frontend/README.md](./frontend/README.md)
 - [backend/README.md](./backend/README.md)
