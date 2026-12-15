@@ -1,105 +1,42 @@
 # Frontend
 
-This folder contains the React + Vite frontend for the network monitoring dashboard.
+React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App and 1-Click Site Issue Checker.
 
 ## Stack
 
-- React 19
-- Vite
+- React 19 + Vite
 - React Router
-- Axios
-- TanStack Query
-- Zustand
-- XYFlow
+- Tailwind CSS
+- Axios (shared client in `src/api/axios.js` defaulting to `/api`)
+- Lucide React Icons, TanStack Query, Zustand, XYFlow
 
-## Main Areas
+## Site Issue Checker Pages & Components
 
-- admin dashboard and protected admin routes
-- site connectivity management
-- microwave link budget management
-- link level flow view
-- client-facing dynamic pages
-- JWT-based auth with bearer token requests
+Search and Upload are separated into dedicated pages:
+
+- **Search Page (`src/pages/SiteIssueCheckPage.jsx`)**:
+  - Routes: `/admin/site-issue-check` (Admin) and `/client/site-issue-check` (Client team).
+  - Clean 1-Click Site ID search with compact DB freshness bar, 4-tracker verdict summary, and full result tables for all 4 trackers (plus an Admin shortcut button to `/admin/site-issue-upload`).
+- **Admin Upload Page (`src/pages/admin/AdminTrackerUploadPage.jsx`)**:
+  - Route: `/admin/site-issue-upload` (Admin Sidebar -> **Tracker Upload**).
+  - 4 dedicated `.xlsx` upload cards (`MW Issue Tracker`, `MW RSL Issue Tracker`, `High Utilization Tracker`, `MW Protection Tracker`) and a tabbed, filterable live preview of uploaded records.
+- **Reusable Column-Exact Tables (`src/components/siteIssue/`)**:
+  - `RslTrackerTable.jsx` — 19 exact RSL columns.
+  - `HighUtilizationTable.jsx` — 20 exact High Utilization columns (sticky `LinkID`).
+  - `ProtectionTrackerTable.jsx` — 16 exact MW Protection columns (sticky `SVLAN`).
+- **API Client**: `src/api/siteIssueCheckApi.js`.
+
+## Docker & Nginx Serving
+
+- `Dockerfile` builds `dist/` using `node:22-alpine` and serves it via `nginx:1.27-alpine`.
+- `nginx.docker.conf` serves the SPA on `/` (port `8080`), proxies `/api/` to `backend:8000`, and sets `client_max_body_size 50M` for large Excel tracker uploads.
 
 ## Local Development
-
-Install dependencies:
 
 ```bash
 cd frontend
 npm ci
-```
-
-Run the dev server:
-
-```bash
 npm run dev
 ```
 
-By default, local development uses the same browser path as MVP production:
-
-- the frontend calls `/api`
-- the Vite dev server proxies `/api` to `http://127.0.0.1:8000`
-
-This keeps local development simple:
-
-- developers do not need to change frontend API URLs for normal local work
-- browser requests stay same-origin from the frontend point of view
-- most local CORS friction is avoided because Vite handles the proxy hop
-
-If the backend is running somewhere else during development, override the proxy target in `frontend/.env.development`:
-
-```text
-VITE_DEV_API_TARGET=http://127.0.0.1:8000
-```
-
-If you need the frontend to call a fully qualified API URL directly, you can still override the client base URL:
-
-```text
-VITE_API_BASE_URL=https://example.com/api
-```
-
-## API Configuration
-
-The shared Axios client lives in `src/api/axios.js`.
-
-Default behavior:
-
-- `VITE_API_BASE_URL` when explicitly set
-- otherwise `/api`
-
-That means the same frontend build can work in both:
-
-- local development through the Vite proxy
-- MVP deployment behind same-domain Nginx
-
-## Auth Behavior
-
-The frontend stores the access token in browser storage and sends:
-
-```text
-Authorization: Bearer <token>
-```
-
-Request loading state is coordinated through Axios interceptors in `src/api/axios.js`.
-
-## MVP Production Behavior
-
-In the MVP deployment:
-
-- GitHub Actions builds `frontend/dist`
-- `deploy.sh` copies the built files into `/var/www/app`
-- Nginx serves the frontend on `/`
-- Nginx proxies `/api` to the FastAPI backend on the same host
-
-Because the frontend already defaults to `/api`, production does not need a separate browser-facing API host hardcoded into the client for the standard MVP shape.
-
-## Notes For Infra
-
-For the frontend to work without extra environment overrides, the infra side should preserve this contract:
-
-- serve the SPA from `/`
-- reverse proxy `/api` to the backend
-- keep frontend and backend on the same public domain in MVP
-
-If infra changes that contract, this frontend config and the deployment docs should be updated together.
+In development, Vite proxies `/api` to the local FastAPI server so no hardcoded API host is required.

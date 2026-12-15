@@ -1,146 +1,45 @@
 # Backend
 
-This folder contains the FastAPI backend for the network monitoring dashboard.
+FastAPI + SQLAlchemy + PostgreSQL backend for the MW Dashboard App and 4-Tracker 1-Click Site Issue Checker.
 
 ## Stack
 
-- FastAPI
-- SQLAlchemy
-- Pydantic / pydantic-settings
-- PostgreSQL
-- Pandas / OpenPyXL for Excel import-export flows
-- Uvicorn
+- FastAPI & Uvicorn
+- SQLAlchemy 2.x + `psycopg2-binary` (PostgreSQL 16)
+- Pydantic / `pydantic-settings` + `email-validator`
+- OpenPyXL / Pandas for streaming Excel (`.xlsx`) ingestion
 
 ## App Structure
 
-- `app/main.py`
-  FastAPI app entrypoint and router registration.
-- `app/core/`
-  runtime config, database engine, security helpers.
-- `app/models/`
-  SQLAlchemy models.
-- `app/schemas/`
-  request/response models.
-- `app/routers/`
-  API routes.
-- `app/db/`
-  database base imports.
+- `app/main.py` — FastAPI app entrypoint and router registration under `/api`.
+- `app/core/` — Runtime config (`config.py`), database engine (`database.py`), and JWT/bcrypt security helpers (`security.py`).
+- `app/models/` — SQLAlchemy models, including `site_issue_tracker.py` for the 4 MW tracker tables and import batch metadata.
+- `app/utils/site_issue_parser.py` — Excel parsers, site-ID token extractor (`extract_site_tokens`), and status normalizers for all 4 trackers.
+- `app/routers/` — API route handlers (`auth`, `users`, `tools`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
+- `app/db/base.py` — Central model registry used by `Base.metadata.create_all(bind=engine)`.
+- `Dockerfile` & `docker-entrypoint.sh` — Container build and startup bootstrap (auto-creates new tables and seeds initial admin user).
 
-## Key Runtime Behavior
+## Site Issue Checker Tables & Endpoints
 
-The backend registers these route groups:
+Tables registered in `app/db/base.py` (auto-created on container startup without wiping existing data):
 
-- `auth`
-- `tools`
-- `microwave-link-budgets`
-- `site-connectivity`
-- `client-pages`
-- `link-level`
+- `tracker_import_batches` — Tracks filename, sheet name, row counts, uploader, and timestamp per tracker.
+- `mw_issue_tracker_records` — **1. MW Issue Tracker** (`Issue Tracker` sheet).
+- `mw_rsl_tracker_records` — **2. MW RSL Issue Tracker** (`Details` sheet, 19 columns).
+- `mw_high_utilization_records` — **3. High Utilization Tracker** (`High Utilized Link` sheet, 20 columns).
+- `mw_protection_tracker_records` — **4. MW Protection Tracker** (`MW Protection Link Status` sheet, 16 columns, with merged `SVLAN` forward-fill).
 
-On startup, `Base.metadata.create_all(bind=engine)` runs from `app/main.py`, so the app currently creates tables directly rather than using a migration tool.
+Endpoints under `/api/site-issue-check`:
 
-## Configuration
+- `GET /status` — Database record counts and last import timestamps for all 4 trackers.
+- `GET /lookup?site_id=<SITE_ID>` — 1-Click Site ID lookup across all 4 trackers with verdict (`ISSUE`, `WARNING`, `OK`, `NOT_FOUND`).
+- `GET /rsl-tracker?q=...` — Filterable 19-column RSL Tracker records.
+- `GET /high-utilization?q=...` — Filterable 20-column High Utilization records.
+- `GET /protection-tracker?q=...` — Filterable 16-column MW Protection records.
+- `POST /import/{tracker_type}` — Admin-only `.xlsx` upload (`issue_tracker`, `rsl_tracker`, `high_utilization`, `protection_tracker`).
 
-Configuration is loaded through `app/core/config.py`.
+## Important Runtime Rules
 
-Important settings include:
-
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`
-- `DATABASE_URL`
-- `SECRET_KEY`
-- `ACCESS_TOKEN_EXPIRE_MINUTES`
-- `FRONTEND_URL`
-- `BACKEND_URL`
-- `ALLOWED_ORIGINS`
-
-Behavior:
-
-- if `DATABASE_URL` is set, it is used directly
-- otherwise the app builds a PostgreSQL URL from the DB parts
-
-Environment file selection:
-
-- `APP_ENV=production` uses `.env.production`
-- otherwise it uses `.env.development`
-
-## Local Development
-
-Create a virtual environment and install runtime dependencies:
-
-```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-Run the API locally:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Default local URL:
-
-```text
-http://127.0.0.1:8000
-```
-
-When the frontend is also running locally through Vite, the recommended setup is:
-
-- frontend requests use `/api`
-- Vite proxies `/api` to this backend URL
-
-That keeps local browser behavior close to MVP production and avoids needing separate frontend API host changes for normal local development.
-
-## Production Configuration
-
-Use `backend/.env.production.example` as a fallback template for non-secret production config.
-
-In the MVP deployment:
-
-- non-secret config lives at `/opt/app/shared/backend.env`, created by infra before the first app deploy
-- current MVP DB defaults are `DB_NAME=network_ops_db` and `DB_USER=app`
-- secrets are fetched at runtime by `start.sh` from AWS Systems Manager Parameter Store
-- admin bootstrap values are fetched at deploy time by `deploy.sh` from AWS Systems Manager Parameter Store
-- Nginx reverse proxies `/api` to the backend service on the same host
-
-Expected Parameter Store paths:
-
-- `/nw-monitor/mvp/backend/secret_key`
-- `/nw-monitor/mvp/backend/db_password`
-- `/nw-monitor/mvp/admin/username`
-- `/nw-monitor/mvp/admin/email`
-- `/nw-monitor/mvp/admin/password`
-
-`deploy.sh` fetches the admin bootstrap values on the EC2 host and exports them as `SEED_ADMIN_*` variables for `app.scripts.seed_initial_data`; they are not supplied by GitHub Actions secrets.
-
-## Requirements File
-
-`requirements.txt` is intentionally trimmed to Linux server/runtime dependencies.
-
-It includes:
-
-- FastAPI runtime
-- database/auth/config dependencies
-- file upload support
-- pandas/openpyxl/xlrd for the existing import/export routes
-
-It should not be treated as a dump of every package from a local workstation.
-
-If you add new backend features, keep dependencies production-focused and avoid reintroducing local-only GUI, notebook, or Windows-only packages.
-
-## MVP Runtime Layout
-
-When deployed to the MVP EC2 host:
-
-- backend code lives at `/opt/app/current/backend`
-- backend virtualenv lives at `/opt/app/current/backend/.venv`
-- startup script lives at `/opt/app/current/start.sh`
-- systemd service name is `saas-app`
-
-The service starts Uvicorn through the virtualenv, not the system interpreter.
+- **Email validation**: Pydantic `EmailStr` rejects `.local` domains. Always use a valid `.com` domain (e.g. `admin@telecom.com`) for `SEED_ADMIN_EMAIL` and created user accounts.
+- **`.env` line endings**: When running inside WSL2 Ubuntu, strip Windows CRLF line endings with `sed -i 's/\r$//' .env`.
+- **Docker rebuild**: Run `docker compose up -d --build` from the repo root to rebuild backend changes; `docker-entrypoint.sh` automatically creates any new SQLAlchemy tables on startup.
