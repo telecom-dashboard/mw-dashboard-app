@@ -1,14 +1,17 @@
 # Windows 10 WSL2 Ubuntu + Docker Deployment & Auto-Recovery Guide
 
-ဤလမ်းညွှန်သည် **MW Dashboard App + 1-Click Site Issue Checker** ကို Windows 10 PC (RAM 16GB) ပေါ်တွင် **WSL2 Ubuntu + Docker Engine** (Docker Desktop မသုံးဘဲ) ဖြင့် Deploy လုပ်ရန်၊ ရုံးတွင်း အဖွဲ့ဝင် ၁၀ ယောက် Browser မှ ဝင်သုံးနိုင်ရန်နှင့် မီးပြတ်၍ PC ရုတ်တရက် ပိတ်သွားပါက လူကိုယ်တိုင် Login ဝင်စရာမလိုဘဲ အလိုအလျောက် ပြန်တက်လာစေရန် (Automated Recovery) လက်တွေ့စမ်းသပ်အတည်ပြုပြီးသား အဆင့်ဆင့် လမ်းညွှန်ဖြစ်ပါသည်။
+ဤလမ်းညွှန်သည် **MW Dashboard App + 1-Click Site Issue Checker + Utilization Check** ကို Windows 10 PC (RAM 16GB) ပေါ်တွင် **WSL2 Ubuntu + Docker Engine** (Docker Desktop မသုံးဘဲ) ဖြင့် Deploy လုပ်ရန်၊ ရုံးတွင်း အဖွဲ့ဝင် ၁၀ ယောက် Browser မှ ဝင်သုံးနိုင်ရန်နှင့် မီးပြတ်၍ PC ရုတ်တရက် ပိတ်သွားပါက လူကိုယ်တိုင် Login ဝင်စရာမလိုဘဲ အလိုအလျောက် ပြန်တက်လာစေရန် (Automated Recovery) လက်တွေ့စမ်းသပ်အတည်ပြုပြီးသား အဆင့်ဆင့် လမ်းညွှန်ဖြစ်ပါသည်။
 
-## ၁။ စနစ်ဖွဲ့စည်းပုံ (Architecture)
+## ၁။ စနစ်ဖွဲ့စည်းပုံ (Architecture & Production Hardening)
 
-`docker-compose.yml` တွင် Container ၃ ခု ပါဝင်ပြီး အားလုံးကို `restart: unless-stopped` ထားရှိထားပါသည်။
+`docker-compose.yml` တွင် Container ၃ ခု ပါဝင်ပြီး အားလုံးကို `restart: unless-stopped`၊ Healthcheck များ၊ JSON Log Rotation (`max-size: 10m`, `max-file: 3`) နှင့် RAM Limit (`mem_limit`) များ သတ်မှတ်ထားပါသည်။
 
-- **`mw-dashboard-db` (`postgres:16-alpine`)**: Excel ၅ ဖိုင် (MW Issue Tracker, MW RSL Issue Tracker, High Utilization Tracker, MW Weekly Utilization Report, MW Protection Tracker) ၏ Data များနှင့် `mw-dashboard-app` Data အားလုံးကို သိမ်းဆည်းသည်။ Persistent Volume (`mw_dashboard_postgres_data`) နှင့် PostgreSQL WAL (Write-Ahead Logging) ဖြင့် သိမ်းထား၍ မီးပြတ်ပြီး Restart ကျလည်း Data မပျောက်ပါ။
-- **`mw-dashboard-backend` (`python:3.12-slim`)**: FastAPI + SQLAlchemy + OpenPyXL API Server (Port `8000`)။ စတင်တက်ချိန်တွင် Database Table များ အလိုအလျောက် ဖန်တီးပြီး Initial Admin Account ကို Seed လုပ်ပေးသည်။
-- **`mw-dashboard-frontend` (`nginx:1.27-alpine`)**: React SPA Static Build ကို Serve ပေးပြီး `/api/` Request များကို Backend သို့ Proxy ပို့ပေးသည်။ Excel Upload အတွက် `50MB` အထိ ခွင့်ပြုထားသည်။
+- **`mw-dashboard-db` (`postgres:16-alpine`, `mem_limit: 2g`)**: Excel ၅ ဖိုင် (MW Issue Tracker, MW RSL Issue Tracker, High Utilization Tracker, MW Weekly Utilization Report, MW Protection Tracker) ၏ Data များနှင့် `mw-dashboard-app` Data အားလုံးကို သိမ်းဆည်းသည်။ Persistent Volume (`mw_dashboard_postgres_data`) နှင့် PostgreSQL WAL (Write-Ahead Logging) ဖြင့် သိမ်းထား၍ မီးပြတ်ပြီး Restart ကျလည်း Data မပျောက်ပါ။
+- **`mw-dashboard-backend` (`python:3.12-slim`, Non-root `appuser`, `mem_limit: 2g`)**: FastAPI + SQLAlchemy (Connection Pooled: `pool_size=5`, `max_overflow=10`, `pool_recycle=1800`) + OpenPyXL API Server (Port `8000`)။
+  - Production (`APP_ENV=production`) တွင် `SECRET_KEY` (အနည်းဆုံး 16 chars, 32+ အကြံပြု) နှင့် `DB_PASSWORD` မပါပါက Fail-fast စစ်ဆေးပြီး Swagger `/docs` ကို အလိုအလျောက် ပိတ်ထားသည်။
+  - `/api/health` သည် PostgreSQL ကို `SELECT 1` ဖြင့် တိုက်ရိုက်စစ်ဆေးပြီး DB ပြတ်နေပါက HTTP `503` ပြန်ပေးသည်။
+  - `docker-entrypoint.sh` တွင် Uvicorn worker များ မခွဲမီ Database Table များ အလိုအလျောက် ဖန်တီးပြီး Initial Admin Account ကို Seed လုပ်ပေးသည်။
+- **`mw-dashboard-frontend` (`nginx:1.27-alpine`, `mem_limit: 256m`)**: React SPA Static Build ကို Serve ပေးပြီး `/api/` Request များကို Backend သို့ Proxy ပို့ပေးသည်။ Excel Upload အတွက် `50MB` အထိ ခွင့်ပြုထားပြီး `gzip` compression၊ `/assets/` immutable caching၊ security headers နှင့် `/nginx-health` တို့ ပါဝင်သည်။
 
 ## ၂။ Windows 10 ကြိုတင်ပြင်ဆင်ခြင်း (Prerequisites)
 
@@ -30,8 +33,8 @@
 1. WSL2 Ubuntu Terminal တွင် GitHub organization repo (`telecom-dashboard/mw-dashboard-app`, `main` branch) ကို `D:\HZ\issue_db\mw-dashboard-app` (`/mnt/d/HZ/issue_db/mw-dashboard-app`) သို့ Clone ဆွဲပါ။
 2. Project root (`docker-compose.yml` နှင့် တစ်တန်းတည်း) တွင် `.env` ဖိုင် ဖန်တီးပြီး အောက်ပါအချက်များကို ဂရုစိုက်ဖြည့်ပါ —
    - **Port**: `APP_PORT` (`8080`)
-   - **PostgreSQL နှင့် Backend DB Settings**: `POSTGRES_DB` / `DB_NAME` (`network_ops_db`), `POSTGRES_USER` / `DB_USER` (`app`), `POSTGRES_PASSWORD` နှင့် `DB_PASSWORD` (နှစ်ခု **အတိအကျ တူညီရမည်**၊ URL parsing error မတက်စေရန် `@`, `#`, `%`, `/` မပါဘဲ အက္ခရာနှင့် ဂဏန်းသာ သုံးပါ)
-   - **JWT Auth**: `SECRET_KEY` (စာလုံး ၃၂ လုံးအထက်), `ACCESS_TOKEN_EXPIRE_MINUTES` (`480`)
+   - **PostgreSQL နှင့် Backend DB Settings**: `POSTGRES_DB` / `DB_NAME` (`network_ops_db`), `POSTGRES_USER` / `DB_USER` (`app`), `POSTGRES_PASSWORD` နှင့် `DB_PASSWORD` (နှစ်ခု **အတိအကျ တူညီရမည်** — Backend တွင် URL-encoding ထည့်သွင်းပြီးဖြစ်သော်လည်း အက္ခရာနှင့် ဂဏန်းသာ သုံးခြင်းက အရှင်းဆုံးဖြစ်သည်)
+   - **JWT Auth**: `SECRET_KEY` (စာလုံး ၃၂ လုံးအထက် — မဖြစ်မနေထည့်ရမည်), `ACCESS_TOKEN_EXPIRE_MINUTES` (`480`)
    - **LAN URLs**: `FRONTEND_URL`, `BACKEND_URL`, `ALLOWED_ORIGINS` တို့တွင် Windows 10 PC ၏ တကယ့် Static LAN IP (`192.168.100.100:8080`) ကို မှန်ကန်စွာ ထည့်ပါ။
    - **Initial Admin Seed**: `SEED_ADMIN_USERNAME` (`admin`), `SEED_ADMIN_EMAIL` (**`.com` ဖြင့်သာ ထည့်ပါ — ဥပမာ `admin@telecom.com`။ `.local` သုံးပါက Pydantic email validator ကြောင့် Login ဝင်ချိန် 500 Error တက်ပါမည်**), `SEED_ADMIN_PASSWORD`, `UVICORN_WORKERS` (`2`)။
 
@@ -52,11 +55,11 @@ docker compose ps
 - Image များ တစ်ခါ Build ပြီးသွားပါက နောက်အကြိမ် Restart/Start လုပ်ချိန်တွင် `--build` မထည့်ဘဲ `docker compose up -d` ဖြင့်သာ Run ပါ (အင်တာနက်မလိုဘဲ ချက်ချင်းတက်သည်)။
 
 ### ၅.၂ တခြား PC များမှ LAN IP (`192.168.100.100:8080`) ဖြင့် ဝင်နိုင်အောင် Port Proxy ဖွင့်ခြင်း
-WSL2 NAT Networking ကြောင့် `127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC များမှ ဝင်နိုင်ရန် **Admin PowerShell** တွင် အောက်ပါအတိုင်း Run ပေးရပါမည် —
+WSL2 NAT Networking ကြောင့် `127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC များမှ ဝင်နိုင်ရန် **Admin PowerShell** တွင် `start_wsl_docker.ps1` ကို Run နိုင်သလို အောက်ပါအတိုင်း တိုက်ရိုက် Run နိုင်သည် —
 
 ```powershell
-$wslIp = (wsl -d Ubuntu -u root -- hostname -I).Trim().Split(" ")[0]
-Write-Output "WSL2 IP: $wslIp"
+$wslIp = (wsl -d Ubuntu -u root -- bash -lc "ip -4 -o addr show dev eth0 | awk '{print `$4}' | cut -d/ -f1 | head -n 1").Trim()
+Write-Output "WSL2 eth0 IP: $wslIp"
 netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=0.0.0.0
 netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=$wslIp
 netsh interface portproxy show all
@@ -68,10 +71,9 @@ Windows 10 WSL2 Ubuntu တွင် PC မီးပြတ်ပြီး ပြ�
 
 ### ၆.၁ BIOS တွင် AC Power Recovery ဖွင့်ထားပါ
 - BIOS -> **Power Management** -> **Restore on AC Power Loss** (သို့မဟုတ် **AC Power Recovery**) -> **Power On**။
-- မီးပြတ်ပြီး ပြန်လာသည်နှင့် PC ကို Power button နှိပ်စရာမလိုဘဲ အလိုအလျောက် ပြန်ဖွင့်ပေးသည်။
 
 ### ၆.၂ WSL2 Idle Auto-Shutdown မဖြစ်အောင် `.wslconfig` ချိန်ပါ
-Windows 10 WSL2 သည် Terminal ပိတ်ထားပါက idle ဖြစ်ပြီး VM ကို အလိုအလျောက် ပိတ်တတ်သဖြင့် Windows user folder (`C:\Users\<YourWindowsUser>\.wslconfig`) တွင် အောက်ပါဖိုင်ကို ဖန်တီးထားပါ (RAM 16GB PC အတွက် WSL2 RAM ကိုပါ `6GB` ကန့်သတ်ထားပေးသည်) —
+Windows user folder (`C:\Users\<YourWindowsUser>\.wslconfig`) တွင် အောက်ပါဖိုင်ကို ဖန်တီးထားပါ (RAM 16GB PC အတွက် WSL2 RAM ကို `6GB` ကန့်သတ်ထားပေးသည်) —
 
 ```ini
 [wsl2]
@@ -83,7 +85,7 @@ vmIdleTimeout=-1
 *(ပြင်ပြီးနောက် Admin PowerShell တွင် `wsl --shutdown` တစ်ချက် Run ပြီးမှ ပြန်ဖွင့်ပါ။)*
 
 ### ၆.၃ Windows Task Scheduler တွင် Auto-Recovery Script ချိတ်ပါ
-`deploy\windows\start_wsl_docker.ps1` Script သည် Boot တက်ချိန်တွင် Docker daemon ကို ၆၀ စက္ကန့်အထိ retry စောင့်ဖွင့်ပေးခြင်း၊ `docker compose up -d` (offline-safe) Run ပေးခြင်း၊ Firewall TCP `8080` စစ်ဖွင့်ပေးခြင်း၊ WSL2 IP အသစ်ကို `netsh interface portproxy` Update လုပ်ပေးခြင်းနှင့် `D:\HZ\issue_db\mw-dashboard-app\logs\startup.log` တွင် မှတ်တမ်းတင်ခြင်းတို့ကို အလိုအလျောက် လုပ်ပေးသည်။
+`deploy\windows\start_wsl_docker.ps1` Script သည် `startup.log` (`1MB` ကျော်လျှင် auto-rotate) ထိန်းသိမ်းခြင်း၊ Docker daemon ကို ၆၀ စက္ကန့်အထိ retry စောင့်ဖွင့်ပေးခြင်း၊ `docker compose up -d` (offline-safe) Run ပေးခြင်း၊ Firewall TCP `8080` စစ်ဖွင့်ပေးခြင်းနှင့် WSL2 `eth0` IP အသစ်ကို `netsh interface portproxy` Update လုပ်ပေးခြင်းတို့ကို အလိုအလျောက် လုပ်ပေးသည်။
 
 1. Windows **Task Scheduler** ဖွင့်ပြီး **Create Task...** နှိပ်ပါ။
 2. **General Tab**:
@@ -92,7 +94,7 @@ vmIdleTimeout=-1
    - **Run with highest privileges** ကို အမှန်ခြစ်ပါ။
 3. **Triggers Tab** -> **New...**:
    - Begin the task: **At startup**
-   - **Delay task for: 30 seconds** (WSL2 နှင့် Network interface များ အဆင်သင့်ဖြစ်စေရန်)။
+   - **Delay task for: 30 seconds**
 4. **Actions Tab** -> **New...**:
    - Action: **Start a program**
    - Program/script: `powershell.exe`
@@ -100,73 +102,70 @@ vmIdleTimeout=-1
      ```text
      -NoProfile -ExecutionPolicy Bypass -File "D:\HZ\issue_db\mw-dashboard-app\deploy\windows\start_wsl_docker.ps1"
      ```
-5. **Conditions Tab**:
-   - **Start the task only if the computer is on AC power** ကို **ဖြုတ်ထားပါ** (UPS သုံးပါက ဘက်ထရီပေါ်မှာလည်း Run နိုင်ရန်)။
-6. **Settings Tab**:
-   - **Allow task to be run on demand** ကို ဖွင့်ထားပါ။
-   - **If the task fails, restart every: 1 minute** (Attempt to restart up to: `3 times`) ဖွင့်ပြီး **OK** နှိပ် (Windows account password တောင်းပါက ထည့်ပေး) ပါ။
+5. **Conditions Tab**: **Start the task only if the computer is on AC power** ကို **ဖြုတ်ထားပါ**။
+6. **Settings Tab**: **Allow task to be run on demand** နှင့် **If the task fails, restart every: 1 minute** (`3 times`) ဖွင့်ပြီး **OK** နှိပ်ပါ။
 
 ### ၆.၄ PostgreSQL Crash Safety နှင့် Recovery စမ်းသပ်နည်း
-- **Database ဘေးကင်းမှု**: မီးရုတ်တရက်ပြတ်သွားသည့်အခါ PostgreSQL 16 သည် `mw_dashboard_postgres_data` volume ထဲရှိ WAL (Write-Ahead Log) ကို ပြန်ဖတ်၍ ၁၀–၃၀ စက္ကန့်အတွင်း အလိုအလျောက် ပြန်တည်ဆောက်ပေးသည်။ Backend container သည် DB `healthy` ဖြစ်မှသာ တက်မည်ဖြစ်၍ Data corruption မဖြစ်ပါ။
-- **လက်တွေ့စမ်းသပ်နည်း**:
-  1. Windows 10 PC ကို **Restart** ချပြီး Windows Login Screen တွင်သာ ထားထားပါ (Login မဝင်ပါနှင့်)။
-  2. ၁–၂ မိနစ် စောင့်ပြီး အခြား PC Browser မှ `192.168.100.100:8080` ကို ဖွင့်စစ်ပါ။
-  3. အဆင်မပြေပါက Windows ဝင်ပြီး `D:\HZ\issue_db\mw-dashboard-app\logs\startup.log` ကို ဖွင့်ကြည့်၍ ဘယ်အဆင့်တွင် Error တက်နေသည်ကို စစ်ဆေးပါ။
-- **Manual Emergency Recovery** (လိုအပ်ပါက Admin PowerShell တွင် တစ်ကြောင်းတည်း ပြန် Run နိုင်သည်):
+- **Database ဘေးကင်းမှု**: PostgreSQL 16 သည် `mw_dashboard_postgres_data` volume ထဲရှိ WAL ကို ပြန်ဖတ်၍ ၁၀–၃၀ စက္ကန့်အတွင်း အလိုအလျောက် ပြန်တည်ဆောက်ပေးသည်။
+- **Manual Emergency Recovery** (Admin PowerShell တွင်):
   ```powershell
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\HZ\issue_db\mw-dashboard-app\deploy\windows\start_wsl_docker.ps1"
   ```
 
-## ၇။ နေ့စဉ် PostgreSQL Backup နှင့် Restore (WSL2 Ubuntu Docker)
+## ၇။ နေ့စဉ် PostgreSQL Backup နှင့် Restore (Verified Compressed `.dump`)
 
 - **Auto Backup**: Task Scheduler တွင် နေ့စဉ် ည 11:00 နာရီတိုင်း (**Run whether user is logged on or not** + **Highest privileges**) `deploy\windows\backup_db.ps1` ကို Run ခိုင်းထားပါ —
   ```text
   -NoProfile -ExecutionPolicy Bypass -File "D:\HZ\issue_db\mw-dashboard-app\deploy\windows\backup_db.ps1"
   ```
-  (`D:\HZ\issue_db\mw-dashboard-app\backups\` ထဲတွင် ၁၄ ရက်စာ Backup သိမ်းပေးပြီး Backup အောင်မြင်မှသာ ဖိုင်ဟောင်းများကို ဖျက်ပေးသည်)။
+  - `backup_db.ps1` သည် PowerShell pipe / UTF-8 BOM corruption မဖြစ်စေရန် `mw-dashboard-db` container ထဲမှ `/backups/` volume ဆီသို့ တိုက်ရိုက် `pg_dump -Fc` (compressed `.dump`) ရေးသိမ်းပြီး `pg_restore --list` ဖြင့် integrity verify အောင်မြင်မှသာ ၁၄ ရက်ကျော် backup ဟောင်းများ (`.dump` နှင့် `.sql`) ကို ဖျက်ပေးသည်။
 - **Manual Backup & Restore (WSL2 Ubuntu Terminal တွင်)**:
   ```bash
   cd /mnt/d/HZ/issue_db/mw-dashboard-app
   mkdir -p backups
 
-  # Backup
-  docker exec mw-dashboard-db pg_dump -U app network_ops_db > backups/manual_backup.sql
+  # Compressed Backup (.dump)
+  docker exec mw-dashboard-db pg_dump -U app -Fc -f /backups/manual_backup.dump network_ops_db
+  docker exec mw-dashboard-db pg_restore --list /backups/manual_backup.dump | head -n 20
 
-  # Restore
-  docker exec -i mw-dashboard-db psql -U app -d network_ops_db < backups/manual_backup.sql
+  # Restore from .dump
+  docker exec mw-dashboard-db pg_restore -U app -d network_ops_db --clean --if-exists /backups/manual_backup.dump
   ```
 
 ## ၈။ အဖွဲ့ဝင် ၁၀ ယောက် အသုံးပြုရန်နှင့် Code Update တင်ရန်
 
-- **Team Browser URL**: `192.168.100.100:8080` (Windows 10 Static IP နှင့် Port)
+- **Team Browser URL**: `192.168.100.100:8080`
 - Admin Account ဖြင့် Login ဝင်ပြီး **Users** စာမျက်နှာမှ အဖွဲ့ဝင် ၁၀ ယောက်အတွက် `client` Role Account များ ဖန်တီးပေးပါ (Email များကို `.com` ဖြင့်သာ ထည့်ပါ)။
 - **Code Update တင်ရန် (WSL2 Ubuntu Terminal တွင်)**:
   ```bash
   cd /mnt/d/HZ/issue_db/mw-dashboard-app
   git pull origin main
   docker compose up -d --build
+  docker compose ps
+  docker image prune -f
   ```
 
 ## ၉။ ဖြစ်လေ့ရှိသော ပြဿနာများ ဖြေရှင်းနည်း (Verified Troubleshooting)
 
-1. **`FATAL: password authentication failed for user "app"`**:
-   - `.env` ထဲတွင် Windows `\r` ပါနေခြင်း သို့မဟုတ် `POSTGRES_PASSWORD` နှင့် `DB_PASSWORD` မတူခြင်း သို့မဟုတ် Volume အဟောင်းထဲတွင် Password အဟောင်း ကျန်နေခြင်းကြောင့် ဖြစ်သည်။
+1. **`SECRET_KEY must be set ... when APP_ENV=production`**:
+   - `.env` ထဲတွင် `SECRET_KEY` မပါခြင်း သို့မဟုတ် 16 characters အောက်တိုနေခြင်း ဖြစ်သည်။ 32+ characters ရှိသော random key ထည့်ပြီး `sed -i 's/\r$//' .env && docker compose up -d` ပြန် Run ပါ။
+2. **`FATAL: password authentication failed for user "app"`**:
+   - `.env` ထဲတွင် Windows `\r` ပါနေခြင်း သို့မဟုတ် `POSTGRES_PASSWORD` နှင့် `DB_PASSWORD` မတူခြင်းကြောင့် ဖြစ်သည်။
    - ဖြေရှင်းနည်း (ကနဦး Setup တွင်): `sed -i 's/\r$//' .env` -> Password ၂ ခု တူအောင်ပြင် -> `docker compose down -v && docker compose up -d`။
-2. **Login ဝင်ချိန် `POST /api/auth/login 200 OK` ဖြစ်ပြီး `GET /api/auth/me 500 Error` တက်ခြင်း**:
-   - User email တွင် `.local` (ဥပမာ `admin@telecom.local`) ပါနေ၍ Pydantic `EmailStr` က ငြင်းပယ်ခြင်း ဖြစ်သည်။
+3. **Login ဝင်ချိန် `POST /api/auth/login 200 OK` ဖြစ်ပြီး `GET /api/auth/me 500 Error` တက်ခြင်း**:
+   - User email တွင် `.local` ပါနေ၍ Pydantic `EmailStr` က ငြင်းပယ်ခြင်း ဖြစ်သည်။
    - ဖြေရှင်းနည်း (Restart မလို):
      ```bash
      docker exec -it mw-dashboard-db psql -U app -d network_ops_db -c "UPDATE users SET email = 'admin@telecom.com' WHERE username = 'admin';"
      ```
-3. **`127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC မှ LAN IP (`192.168.100.100:8080`) ဝင်မရခြင်း**:
-   - PC Restart ကျပြီး WSL2 IP ပြောင်းသွားခြင်း သို့မဟုတ် Firewall ပိတ်နေခြင်း ဖြစ်နိုင်သည်။ Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ။
-4. **`docker compose up -d --build` တွင် `network is unreachable` (IPv6) တက်ခြင်း**:
+4. **`127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC မှ LAN IP (`192.168.100.100:8080`) ဝင်မရခြင်း**:
+   - Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ။
+5. **`docker compose up -d --build` တွင် `network is unreachable` (IPv6) တက်ခြင်း**:
    - Image များ တစ်ခါ Build ပြီးသားဖြစ်ပါက `--build` မထည့်ဘဲ `docker compose up -d` ဖြင့်သာ Run ပါ။
-5. **မီးပြတ်ပြီး ပြန်တက်ချိန် Dashboard မပွင့်ခြင်း**:
-   - `D:\HZ\issue_db\mw-dashboard-app\logs\startup.log` ကို စစ်ပါ။
-   - WSL2 Ubuntu Terminal တွင် `service docker status` နှင့် `docker compose ps` စစ်ပါ။
-6. **Backend / DB Log စစ်ရန်**:
+6. **Backend / DB Health နှင့် Log စစ်ရန်**:
    ```bash
+   docker compose ps
+   curl -s 127.0.0.1:8080/api/health
    docker logs mw-dashboard-backend --tail 50
    docker logs mw-dashboard-db --tail 50
    ```

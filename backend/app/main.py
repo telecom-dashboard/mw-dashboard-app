@@ -1,8 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import engine
 from app.db import base  # noqa: F401
 from app.routers import (
     auth,
@@ -18,8 +20,14 @@ from app.routers import (
 )
 
 API_PREFIX = "/api"
+IS_PRODUCTION = settings.app_env.strip().lower() == "production"
 
-app = FastAPI(title="Network Ops Dashboard API")
+app = FastAPI(
+    title="Network Ops Dashboard API",
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,8 +36,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-Base.metadata.create_all(bind=engine)
 
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(audit_logs.router, prefix=API_PREFIX)
@@ -55,4 +61,20 @@ def root():
 @app.get("/health")
 @app.get(f"{API_PREFIX}/health")
 def health():
-    return {"status": "ok", "environment": settings.app_env}
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {
+            "status": "ok",
+            "database": "ok",
+            "environment": settings.app_env,
+        }
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "database": "unreachable",
+                "environment": settings.app_env,
+            },
+        )

@@ -1,4 +1,7 @@
 import os
+from urllib.parse import quote_plus
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 app_env = os.getenv("APP_ENV", "development")
@@ -27,6 +30,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @model_validator(mode="after")
+    def validate_production_secrets(self):
+        if self.app_env.strip().lower() == "production":
+            if not self.secret_key or len(self.secret_key.strip()) < 16:
+                raise ValueError(
+                    "SECRET_KEY must be set (at least 16 characters, 32+ recommended) when APP_ENV=production."
+                )
+            if not self.database_url and not self.db_password:
+                raise ValueError(
+                    "DB_PASSWORD (or DATABASE_URL) must be set when APP_ENV=production."
+                )
+        return self
+
     @property
     def cors_origins(self):
         return [item.strip() for item in self.allowed_origins.split(",") if item.strip()]
@@ -35,8 +51,10 @@ class Settings(BaseSettings):
     def resolved_database_url(self):
         if self.database_url:
             return self.database_url
+        user_enc = quote_plus(self.db_user)
+        password_enc = quote_plus(self.db_password)
         return (
-            f"postgresql://{self.db_user}:{self.db_password}"
+            f"postgresql://{user_enc}:{password_enc}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}"
         )
 

@@ -1,23 +1,23 @@
 # Backend
 
-FastAPI + SQLAlchemy + PostgreSQL backend for the MW Dashboard App, 5-Tracker 1-Click Site Issue Checker, and MW Link Utilization Check.
+FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, 5-Tracker 1-Click Site Issue Checker, and MW Link Utilization Check.
 
 ## Stack
 
-- FastAPI & Uvicorn
-- SQLAlchemy 2.x + `psycopg2-binary` (PostgreSQL 16)
+- FastAPI & Uvicorn (`--workers 2`)
+- SQLAlchemy 2.x (connection pooled: `pool_size=5`, `max_overflow=10`, `pool_recycle=1800`, `pool_pre_ping=True`) + `psycopg2-binary`
 - Pydantic / `pydantic-settings` + `email-validator`
 - OpenPyXL / Pandas for streaming Excel (`.xlsx`) ingestion
 
 ## App Structure
 
-- `app/main.py` — FastAPI app entrypoint and router registration under `/api`.
-- `app/core/` — Runtime config (`config.py`), database engine (`database.py`), and JWT/bcrypt security helpers (`security.py`).
+- `app/main.py` — FastAPI app entrypoint, router registration under `/api`, production Swagger/ReDoc disable (`APP_ENV=production`), and DB-verified `/api/health` (`SELECT 1`, returns `503` if PostgreSQL is unreachable).
+- `app/core/` — Runtime config (`config.py` with fail-fast production secret validation & URL-encoded DB credentials), pooled database engine (`database.py`), and JWT/bcrypt security helpers (`security.py`).
 - `app/models/` — SQLAlchemy models, including `site_issue_tracker.py` for the 5 MW tracker tables and import batch metadata.
 - `app/utils/site_issue_parser.py` — Excel parsers, site-ID token extractor (`extract_site_tokens`), and status normalizers for all 5 trackers.
 - `app/routers/` — API route handlers (`auth`, `users`, `tools`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
-- `app/db/base.py` — Central model registry used by `Base.metadata.create_all(bind=engine)`.
-- `Dockerfile` & `docker-entrypoint.sh` — Container build and startup bootstrap (auto-creates new tables and seeds initial admin user).
+- `app/db/base.py` — Central model registry used by `docker-entrypoint.sh` (`Base.metadata.create_all(bind=engine)`).
+- `Dockerfile` & `docker-entrypoint.sh` — Non-root (`appuser`) container build and startup bootstrap (auto-creates new tables before Uvicorn workers fork, avoiding multi-worker DDL race conditions, and seeds initial admin user).
 
 ## Site Issue Checker & Utilization Tables & Endpoints
 
@@ -34,14 +34,19 @@ Endpoints under `/api/site-issue-check`:
 
 - `GET /status` — Database record counts and last import timestamps for all 5 trackers.
 - `GET /lookup?site_id=<SITE_ID>` — 1-Click Site ID lookup across all 5 trackers with verdict (`ISSUE`, `WARNING`, `OK`, `NOT_FOUND`). For `weekly_utilization`, returns **only** over-utilized (`>=70%`) or reported-issue links.
-- `GET /utilization-check?q=&usage_filter=all|over|under|issue&limit=200&offset=0` — Returns all matching radio links (both over-utilized `>=70%` and under-utilized `<70%`) from `mw_utilization_records` plus matching `mw_high_utilization_records` rows.
+- `GET /utilization-check?q=&usage_filter=all|over|under|issue|80_90|gt_90&vendor=&limit=200&offset=0` — Returns all matching radio links (over `>=70%`, `80%–90%`, `>90%`, under `<70%`, or reported issues) from `mw_utilization_records`, **vendor-wise `80_90` and `gt_90` breakdown counts**, plus matching `mw_high_utilization_records` rows.
 - `GET /rsl-tracker?q=...` — Filterable 19-column RSL Tracker records.
 - `GET /high-utilization?q=...` — Filterable 20-column High Utilization records.
 - `GET /protection-tracker?q=...` — Filterable 16-column MW Protection records.
-- `POST /import/{tracker_type}` — Admin-only `.xlsx` upload (`issue_tracker`, `rsl_tracker`, `high_utilization`, `weekly_utilization`, `protection_tracker`).
+- `POST /import/{tracker_type}` — Admin-only `.xlsx` upload (`issue_tracker`, `rsl_tracker`, `high_utilization`, `weekly_utilization`, `protection_tracker`). **Full-replace** per tracker table.
+
+### Import Behavior Note
+- **5 Excel Trackers (`/api/site-issue-check/import/{tracker_type}`)**: Replaces all rows in the uploaded tracker's table only (other trackers and Link Budgets are untouched).
+- **Microwave Link Budgets (`/api/microwave-link-budgets/import/excel`)**: Upserts by `LinkID` — existing matching `LinkID` rows are overwritten with Excel values (including blank cells), new `LinkID` rows are inserted, and `LinkID` rows omitted from Excel are preserved.
 
 ## Important Runtime Rules
 
+- **Production Secret Guard**: When `APP_ENV=production`, startup fails fast if `SECRET_KEY` is missing/`<16` chars (32+ chars recommended) or if `DB_PASSWORD` / `DATABASE_URL` is empty.
 - **Email validation**: Pydantic `EmailStr` rejects `.local` domains. Always use a valid `.com` domain (e.g. `admin@telecom.com`) for `SEED_ADMIN_EMAIL` and created user accounts.
 - **`.env` line endings**: When running inside WSL2 Ubuntu, strip Windows CRLF line endings with `sed -i 's/\r$//' .env`.
 - **Docker rebuild**: Run `docker compose up -d --build` from the repo root to rebuild backend changes; `docker-entrypoint.sh` automatically creates any new SQLAlchemy tables on startup.

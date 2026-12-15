@@ -6,7 +6,7 @@ For the full step-by-step Burmese setup, BIOS settings, `.wslconfig`, and troubl
 
 ## Active Deployment Stack
 
-- `docker-compose.yml` — Runs `mw-dashboard-db` (PostgreSQL 16), `mw-dashboard-backend` (FastAPI), and `mw-dashboard-frontend` (Nginx on port `8080`) with `restart: unless-stopped` and persistent volume `mw_dashboard_postgres_data`.
+- `docker-compose.yml` — Runs `mw-dashboard-db` (PostgreSQL 16, `mem_limit: 2g`), `mw-dashboard-backend` (FastAPI non-root `appuser`, `mem_limit: 2g`), and `mw-dashboard-frontend` (Nginx on port `8080`, `mem_limit: 256m`) with `restart: unless-stopped`, healthchecks on all 3 services, JSON log rotation (`max-size: 10m`, `max-file: 3`), and persistent volume `mw_dashboard_postgres_data`.
 - **Host path**: `D:\HZ\issue_db\mw-dashboard-app` (`/mnt/d/HZ/issue_db/mw-dashboard-app` inside WSL2 Ubuntu).
 - **Team LAN endpoint**: `192.168.100.100:8080` (forwarded via Windows `netsh interface portproxy` + Firewall TCP `8080`).
 
@@ -15,19 +15,19 @@ For the full step-by-step Burmese setup, BIOS settings, `.wslconfig`, and troubl
 ### 1. `deploy/windows/start_wsl_docker.ps1`
 Scheduled in **Windows Task Scheduler** (`At startup`, 30s delay, *Run whether user is logged on or not*, *Run with highest privileges*) to recover automatically after an unexpected power outage or reboot:
 
+- Rotates `D:\HZ\issue_db\mw-dashboard-app\logs\startup.log` when it exceeds `1 MB` (keeping the last `500` lines).
 - Boots WSL2 `Ubuntu` and starts the Docker service (`/usr/sbin/service docker start`).
 - Waits up to 60 seconds (12 retries) for `docker info` to become ready.
 - Runs offline-safe `docker compose up -d` in `/mnt/d/HZ/issue_db/mw-dashboard-app`.
 - Ensures Windows Defender Firewall inbound rule for TCP `8080` exists.
-- Resolves the new WSL2 IP (`hostname -I`) and refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
-- Writes timestamped diagnostics and container statuses to `D:\HZ\issue_db\mw-dashboard-app\logs\startup.log`.
+- Resolves the WSL2 `eth0` IP specifically (`ip -4 -o addr show dev eth0`, avoiding Docker bridge IPs like `172.17.x.x`) and refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
+- Writes timestamped diagnostics and container statuses to `startup.log`.
 
 ### 2. `deploy/windows/backup_db.ps1`
 Scheduled daily (e.g. `23:00`) in Windows Task Scheduler:
 
-- Executes `pg_dump` inside WSL2 Ubuntu (`wsl -d Ubuntu -u root -- docker exec mw-dashboard-db pg_dump -U app network_ops_db`).
-- Saves timestamped `.sql` dumps to `D:\HZ\issue_db\mw-dashboard-app\backups\`.
-- Verifies exit code and non-empty file size before pruning backups older than `14` days.
+- Executes `pg_dump -Fc` directly inside `mw-dashboard-db` writing a compressed PostgreSQL custom-format archive (`/backups/mw_dashboard_YYYY-MM-DD_HHmmss.dump` -> `D:\HZ\issue_db\mw-dashboard-app\backups\`), avoiding PowerShell pipe/UTF-8 BOM corruption.
+- Verifies archive integrity with `pg_restore --list` before pruning backups (`.dump` and legacy `.sql`) older than `14` days.
 
 ## Code Update Procedure
 

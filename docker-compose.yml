@@ -1,8 +1,16 @@
+x-default-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
     container_name: mw-dashboard-db
     restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
     env_file:
       - .env
     volumes:
@@ -22,6 +30,8 @@ services:
       dockerfile: Dockerfile
     container_name: mw-dashboard-backend
     restart: unless-stopped
+    mem_limit: 2g
+    logging: *default-logging
     depends_on:
       db:
         condition: service_healthy
@@ -46,11 +56,18 @@ services:
       dockerfile: Dockerfile
     container_name: mw-dashboard-frontend
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
     depends_on:
       backend:
         condition: service_healthy
     ports:
       - "${APP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 80 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks:
       - mw_net
 

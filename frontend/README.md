@@ -12,14 +12,15 @@ React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App, 1-Click
 
 ## Site Issue Checker & Utilization Pages & Components
 
-Search, Utilization Check, and Upload are separated into dedicated pages:
+Search, Utilization Check, and Upload are separated into dedicated pages *(note: the unused standalone Topology placeholder page `/admin/topology` has been removed)*:
 
 - **Site Issue Check Page (`src/pages/SiteIssueCheckPage.jsx`)**:
   - Routes: `/admin/site-issue-check` (Admin) and `/client/site-issue-check` (Client team).
   - Clean 1-Click Site ID search with compact 5-tracker DB freshness bar, verdict summary, and issue tables (Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links, with a direct link to Utilization Check for `<70%` links).
 - **Utilization Check Page (`src/pages/UtilizationCheckPage.jsx`)**:
   - Routes: `/admin/utilization-check` (Admin Sidebar -> **Utilization Check**) and `/client/utilization-check` (Client Top Nav -> **Utilization Check**).
-  - Search and filter **all** MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) by Site ID, Link Name, Township, Zone, TX Vendor, Ring ID, or PBA Site, with KPI cards and matching High Utilization Tracker rows.
+  - Search and filter **all** MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) by Site ID, Link Name, Township, Zone, TX Vendor, Ring ID, or PBA Site.
+  - Features **clickable KPI cards** (`Total Links`, `Over >=70%`, `80% – 90%`, `>90% Critical`, `Under <70%`, `Reported Issues`) and a **Vendor-wise `80% – 90%` & `>90%` card grid** — clicking any vendor or count filters the table and smoothly scrolls directly to the matching link list.
 - **Admin Upload Page (`src/pages/admin/AdminTrackerUploadPage.jsx`)**:
   - Route: `/admin/site-issue-upload` (Admin Sidebar -> **Tracker Upload**).
   - 5 dedicated `.xlsx` upload cards (`MW Issue Tracker`, `MW RSL Issue Tracker`, `High Utilization Tracker`, `MW Weekly Utilization Report`, `MW Protection Tracker`) and a tabbed, filterable live preview of uploaded records.
@@ -33,7 +34,7 @@ Search, Utilization Check, and Upload are separated into dedicated pages:
 ## Docker & Nginx Serving
 
 - `Dockerfile` builds `dist/` using `node:22-alpine` and serves it via `nginx:1.27-alpine`.
-- `nginx.docker.conf` serves the SPA on `/` (port `8080`), proxies `/api/` to `backend:8000`, and sets `client_max_body_size 50M` for large Excel tracker uploads.
+- `nginx.docker.conf` serves the SPA on `/` (port `8080`), proxies `/api/` to `backend:8000`, sets `client_max_body_size 50M` for large Excel tracker uploads, enables `gzip` compression, configures immutable caching for `/assets/` (`no-cache` for `index.html`), adds browser security headers, and exposes `/nginx-health`.
 
 ## Local Development
 

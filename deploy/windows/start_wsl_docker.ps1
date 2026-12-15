@@ -11,12 +11,20 @@ param(
     [string]$WslDistro = "Ubuntu",
     [string]$ProjectPathInWsl = "/mnt/d/HZ/issue_db/mw-dashboard-app",
     [int]$AppPort = 8080,
-    [string]$LogFile = "D:\HZ\issue_db\mw-dashboard-app\logs\startup.log"
+    [string]$LogFile = "D:\HZ\issue_db\mw-dashboard-app\logs\startup.log",
+    [int]$MaxLogBytes = 1048576,
+    [int]$KeepLogLines = 500
 )
 
 $logDir = Split-Path -Parent $LogFile
 if (-not (Test-Path $logDir)) {
     New-Item -ItemType Directory -Path $logDir -Force | Out-Null
+}
+
+# Rotate startup.log if it exceeds MaxLogBytes so it never grows unbounded
+if ((Test-Path $LogFile) -and ((Get-Item $LogFile).Length -gt $MaxLogBytes)) {
+    $tailLines = Get-Content -Path $LogFile -Tail $KeepLogLines
+    Set-Content -Path $LogFile -Value $tailLines
 }
 
 function Write-RecoveryLog {
@@ -67,8 +75,12 @@ if (-not (Get-NetFirewallRule -DisplayName $fwRuleName -ErrorAction SilentlyCont
     Write-RecoveryLog "Created Windows Firewall inbound rule '$fwRuleName' (TCP $AppPort)."
 }
 
-# 5. Resolve current WSL2 IP (changes on every reboot) and refresh portproxy
-$wslIp = (wsl -d $WslDistro -u root -- hostname -I).Trim().Split(" ")[0]
+# 5. Resolve current WSL2 eth0 IP specifically (avoids Docker bridge IPs like 172.17.x.x)
+$wslIp = (wsl -d $WslDistro -u root -- bash -lc "ip -4 -o addr show dev eth0 | awk '{print `$4}' | cut -d/ -f1 | head -n 1").Trim()
+if (-not $wslIp) {
+    $wslIp = (wsl -d $WslDistro -u root -- hostname -I).Trim().Split(" ")[0]
+}
+
 if ($wslIp) {
     netsh interface portproxy delete v4tov4 listenport=$AppPort listenaddress=0.0.0.0 | Out-Null
     netsh interface portproxy add v4tov4 listenport=$AppPort listenaddress=0.0.0.0 connectport=$AppPort connectaddress=$wslIp | Out-Null
