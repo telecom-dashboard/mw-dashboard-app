@@ -19,7 +19,7 @@ Centralized Microwave (MW) Operations Dashboard and **1-Click Site Issue Checker
 - `backend/` — FastAPI + SQLAlchemy (pooled) + OpenPyXL API, non-root Docker image (`backend/Dockerfile`), and startup entrypoint (`backend/docker-entrypoint.sh`).
 - `frontend/` — React 19 + Vite + Tailwind CSS SPA, Docker build (`frontend/Dockerfile`), and hardened Nginx config (`frontend/nginx.docker.conf` with `gzip`, asset caching, security headers, and `50MB` Excel upload limit).
 - `docker-compose.yml` — 3-container stack (`mw-dashboard-db`, `mw-dashboard-backend`, `mw-dashboard-frontend`) with persistent PostgreSQL volume (`mw_dashboard_postgres_data`), healthchecks, container log rotation (`10m` x 3), RAM limits (`db: 2g`, `backend: 2g`, `frontend: 256m`), and `restart: unless-stopped`.
-- `deploy/windows/` — Windows 10 WSL2 Ubuntu auto-recovery script (`start_wsl_docker.ps1`, `eth0` IP detection + log rotation) and verified daily compressed PostgreSQL backup script (`backup_db.ps1`, `pg_dump -Fc` + `pg_restore --list`).
+- `deploy/windows/` — Windows 10 WSL2 Ubuntu auto-recovery script (`start_wsl_docker.ps1`, PowerShell `eth0` IPv4 detection + hidden WSL2 keep-alive + log rotation) and verified daily compressed PostgreSQL backup script (`backup_db.ps1`, `pg_dump -Fc` + `pg_restore --list`).
 - `docs/` — Step-by-step Burmese Deployment, Power-Off Auto-Recovery, and User/Admin guides.
 
 ## Architecture (Docker Compose on Windows 10 WSL2 Ubuntu)
