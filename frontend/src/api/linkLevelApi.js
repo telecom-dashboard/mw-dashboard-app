@@ -29,15 +29,8 @@ export const pingNodeIp = async (ip) => {
     throw new Error("IP address is required");
   }
 
-  try {
-    const response = await api.get("/tools/ping", {
-      params: { host: ip },
-    });
-    return response.data;
-  } catch {
-    const response = await api.get("/tools/ping", {
-      params: { ip },
-    });
-    return response.data;
-  }
+  const response = await api.get("/tools/ping", {
+    params: { host: ip },
+  });
+  return response.data;
 };

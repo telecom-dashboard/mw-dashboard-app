@@ -251,10 +251,17 @@ function PingResultModal({ open, ip, siteId, loading, result, error, onClose }) 
   if (!open) return null;
 
   const reachable = !!result?.reachable;
-  const statusText = reachable ? "Reachable" : "Unreachable";
-  const statusClass = reachable
-    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-    : "border-rose-200 bg-rose-50 text-rose-700";
+  const isPartialLoss =
+    reachable &&
+    (result?.status_code === "partial_loss" ||
+      (result?.packet_loss != null && result.packet_loss > 0));
+  const statusText =
+    result?.status_label || (reachable ? "Reachable" : "Unreachable");
+  const statusClass = !reachable
+    ? "border-rose-200 bg-rose-50 text-rose-700"
+    : isPartialLoss
+      ? "border-amber-200 bg-amber-50 text-amber-700"
+      : "border-emerald-200 bg-emerald-50 text-emerald-700";
 
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-900/30 p-4">
@@ -289,8 +296,8 @@ function PingResultModal({ open, ip, siteId, loading, result, error, onClose }) 
             </div>
           ) : result ? (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between border border-slate-200 bg-slate-50 px-3 py-2">
-                <div>
+              <div className="flex items-center justify-between gap-2 border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="min-w-0">
                   <div className="text-[9px] uppercase tracking-wide text-slate-500">
                     Site Status
                   </div>
@@ -299,10 +306,24 @@ function PingResultModal({ open, ip, siteId, loading, result, error, onClose }) 
                   </div>
                 </div>
 
-                <div className={`border px-2 py-1 text-[11px] font-semibold ${statusClass}`}>
+                <div
+                  className={`shrink-0 border px-2 py-1 text-[11px] font-semibold ${statusClass}`}
+                >
                   {statusText}
                 </div>
               </div>
+
+              {result?.error_message && (
+                <div
+                  className={`border px-3 py-2 text-xs font-medium ${
+                    isPartialLoss
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {result.error_message}
+                </div>
+              )}
 
               <div className="grid grid-cols-4 gap-2">
                 <PingStat label="Sent" value={result?.sent} />
