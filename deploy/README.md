@@ -21,6 +21,7 @@ Scheduled in **Windows Task Scheduler** (`At startup`, 30s delay, *Run whether u
 - Runs offline-safe `docker compose up -d` in `/mnt/d/HZ/issue_db/mw-dashboard-app`.
 - Ensures Windows Defender Firewall inbound rule for TCP `8080` exists.
 - Resolves and strictly validates the WSL2 `eth0` IPv4 in PowerShell (`ip -4 -o addr show dev eth0` + PowerShell regex, avoiding bash/awk quoting issues and Docker bridge IPs like `172.17.x.x`), then refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
+- Launches a hidden background WSL2 keep-alive process (`wsl.exe -d Ubuntu -u root -- sleep infinity`) if not already running so Windows 10 never auto-terminates the WSL2 VM on idle when no terminal window is open.
 - Writes timestamped diagnostics and container statuses to `startup.log`.
 
 ### 2. `deploy/windows/backup_db.ps1`

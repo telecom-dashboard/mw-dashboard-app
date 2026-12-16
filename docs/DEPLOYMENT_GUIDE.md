@@ -86,7 +86,7 @@ vmIdleTimeout=-1
 *(ပြင်ပြီးနောက် Admin PowerShell တွင် `wsl --shutdown` တစ်ချက် Run ပြီးမှ ပြန်ဖွင့်ပါ။)*
 
 ### ၆.၃ Windows Task Scheduler တွင် Auto-Recovery Script ချိတ်ပါ
-`deploy\windows\start_wsl_docker.ps1` Script သည် `startup.log` (`1MB` ကျော်လျှင် auto-rotate) ထိန်းသိမ်းခြင်း၊ Docker daemon ကို ၆၀ စက္ကန့်အထိ retry စောင့်ဖွင့်ပေးခြင်း၊ `docker compose up -d` (offline-safe) Run ပေးခြင်း၊ Firewall TCP `8080` စစ်ဖွင့်ပေးခြင်းနှင့် WSL2 `eth0` IP အသစ်ကို `netsh interface portproxy` Update လုပ်ပေးခြင်းတို့ကို အလိုအလျောက် လုပ်ပေးသည်။
+`deploy\windows\start_wsl_docker.ps1` Script သည် `startup.log` (`1MB` ကျော်လျှင် auto-rotate) ထိန်းသိမ်းခြင်း၊ Docker daemon ကို ၆၀ စက္ကန့်အထိ retry စောင့်ဖွင့်ပေးခြင်း၊ `docker compose up -d` (offline-safe) Run ပေးခြင်း၊ Firewall TCP `8080` စစ်ဖွင့်ပေးခြင်း၊ WSL2 `eth0` IP အသစ်ကို `netsh interface portproxy` Update လုပ်ပေးခြင်းနှင့် Windows 10 က WSL2 VM ကို idle auto-shutdown မလုပ်နိုင်စေရန် hidden background keep-alive (`wsl.exe -d Ubuntu -u root -- sleep infinity`) ဖွင့်ထားပေးခြင်းတို့ကို အလိုအလျောက် လုပ်ပေးသည်။
 
 1. Windows **Task Scheduler** ဖွင့်ပြီး **Create Task...** နှိပ်ပါ။
 2. **General Tab**:

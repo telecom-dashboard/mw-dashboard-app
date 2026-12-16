@@ -97,7 +97,17 @@ if ($wslIp -and ($wslIp -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     exit 1
 }
 
-# 6. Log final container status for quick post-outage diagnostics
+# 6. Keep WSL2 Ubuntu alive permanently in the background so Windows 10 never auto-terminates the VM on idle
+$keepAliveRunning = Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like "*sleep infinity*" }
+if (-not $keepAliveRunning) {
+    Start-Process -FilePath "wsl.exe" -ArgumentList "-d", $WslDistro, "-u", "root", "--", "sleep", "infinity" -WindowStyle Hidden
+    Write-RecoveryLog "Started hidden WSL2 keep-alive process (sleep infinity) to prevent idle auto-shutdown."
+} else {
+    Write-RecoveryLog "WSL2 keep-alive process is already running."
+}
+
+# 7. Log final container status for quick post-outage diagnostics
 $psOut = wsl -d $WslDistro -u root -- bash -lc "cd '$ProjectPathInWsl' && docker compose ps --format 'table {{.Name}}\t{{.Status}}'" 2>&1
 if ($psOut) {
     $psOut | ForEach-Object { Write-RecoveryLog "status: $_" }
