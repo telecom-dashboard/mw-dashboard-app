@@ -75,18 +75,25 @@ if (-not (Get-NetFirewallRule -DisplayName $fwRuleName -ErrorAction SilentlyCont
     Write-RecoveryLog "Created Windows Firewall inbound rule '$fwRuleName' (TCP $AppPort)."
 }
 
-# 5. Resolve current WSL2 eth0 IP specifically (avoids Docker bridge IPs like 172.17.x.x)
-$wslIp = (wsl -d $WslDistro -u root -- bash -lc "ip -4 -o addr show dev eth0 | awk '{print `$4}' | cut -d/ -f1 | head -n 1").Trim()
+# 5. Resolve current WSL2 eth0 IP specifically in PowerShell (avoids bash/awk $4 quoting issues & Docker bridge IPs)
+$eth0Raw = (wsl -d $WslDistro -u root -- ip -4 -o addr show dev eth0 2>$null) -join " "
+$wslIp = $null
+if ($eth0Raw -match 'inet\s+(\d{1,3}(?:\.\d{1,3}){3})/') {
+    $wslIp = $Matches[1]
+}
 if (-not $wslIp) {
-    $wslIp = (wsl -d $WslDistro -u root -- hostname -I).Trim().Split(" ")[0]
+    $fallbackRaw = (wsl -d $WslDistro -u root -- hostname -I 2>$null) -join " "
+    if ($fallbackRaw -match '(\d{1,3}(?:\.\d{1,3}){3})') {
+        $wslIp = $Matches[1]
+    }
 }
 
-if ($wslIp) {
+if ($wslIp -and ($wslIp -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     netsh interface portproxy delete v4tov4 listenport=$AppPort listenaddress=0.0.0.0 | Out-Null
     netsh interface portproxy add v4tov4 listenport=$AppPort listenaddress=0.0.0.0 connectport=$AppPort connectaddress=$wslIp | Out-Null
     Write-RecoveryLog "Updated portproxy 0.0.0.0:$AppPort -> ${wslIp}:$AppPort"
 } else {
-    Write-RecoveryLog "ERROR: Could not resolve WSL2 Ubuntu IP address."
+    Write-RecoveryLog "ERROR: Could not resolve a valid WSL2 IPv4 address (raw: '$eth0Raw')."
     exit 1
 }
 

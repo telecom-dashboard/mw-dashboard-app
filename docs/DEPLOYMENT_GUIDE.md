@@ -58,7 +58,8 @@ docker compose ps
 WSL2 NAT Networking ကြောင့် `127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC များမှ ဝင်နိုင်ရန် **Admin PowerShell** တွင် `start_wsl_docker.ps1` ကို Run နိုင်သလို အောက်ပါအတိုင်း တိုက်ရိုက် Run နိုင်သည် —
 
 ```powershell
-$wslIp = (wsl -d Ubuntu -u root -- bash -lc "ip -4 -o addr show dev eth0 | awk '{print `$4}' | cut -d/ -f1 | head -n 1").Trim()
+$eth0Raw = (wsl -d Ubuntu -u root -- ip -4 -o addr show dev eth0) -join " "
+if ($eth0Raw -match 'inet\s+(\d+\.\d+\.\d+\.\d+)/') { $wslIp = $Matches[1] }
 Write-Output "WSL2 eth0 IP: $wslIp"
 netsh interface portproxy delete v4tov4 listenport=8080 listenaddress=0.0.0.0
 netsh interface portproxy add v4tov4 listenport=8080 listenaddress=0.0.0.0 connectport=8080 connectaddress=$wslIp
