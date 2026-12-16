@@ -20,7 +20,7 @@ Scheduled in **Windows Task Scheduler** (`At startup`, 30s delay, *Run whether u
 - Waits up to 60 seconds (12 retries) for `docker info` to become ready.
 - Runs offline-safe `docker compose up -d` in `/mnt/d/HZ/issue_db/mw-dashboard-app`.
 - Ensures Windows Defender Firewall inbound rule for TCP `8080` exists.
-- Resolves the WSL2 `eth0` IP specifically (`ip -4 -o addr show dev eth0`, avoiding Docker bridge IPs like `172.17.x.x`) and refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
+- Resolves and strictly validates the WSL2 `eth0` IPv4 in PowerShell (`ip -4 -o addr show dev eth0` + PowerShell regex, avoiding bash/awk quoting issues and Docker bridge IPs like `172.17.x.x`), then refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
 - Writes timestamped diagnostics and container statuses to `startup.log`.
 
 ### 2. `deploy/windows/backup_db.ps1`

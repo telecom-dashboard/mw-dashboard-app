@@ -160,7 +160,7 @@ vmIdleTimeout=-1
      docker exec -it mw-dashboard-db psql -U app -d network_ops_db -c "UPDATE users SET email = 'admin@telecom.com' WHERE username = 'admin';"
      ```
 4. **`127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC မှ LAN IP (`192.168.100.100:8080`) ဝင်မရခြင်း**:
-   - Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ။
+   - Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ (`Connect to ipv4` အောက်တွင် သန့်ရှင်းသော WSL2 IPv4 တစ်ခုတည်း ဥပမာ `172.22.x.x` ဖြစ်နေရမည်)။
 5. **`docker compose up -d --build` တွင် `network is unreachable` (IPv6) တက်ခြင်း**:
    - Image များ တစ်ခါ Build ပြီးသားဖြစ်ပါက `--build` မထည့်ဘဲ `docker compose up -d` ဖြင့်သာ Run ပါ။
 6. **Backend / DB Health နှင့် Log စစ်ရန်**:
