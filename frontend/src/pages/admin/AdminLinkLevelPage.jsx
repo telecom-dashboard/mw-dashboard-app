@@ -53,31 +53,33 @@ function TopSearchBar({
   handleClear,
   findError,
   searching,
+  viewMode,
+  onChangeViewMode,
   showLegendCard,
   onToggleLegend,
 }) {
   return (
-    <div className="z-30 shrink-0 border-b border-slate-200 bg-white px-4 py-3 shadow-xs">
+    <div className="z-30 shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-xs">
       <form
         onSubmit={handleSearchSubmit}
-        className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 sm:flex-row sm:items-center"
+        className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2"
       >
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <div className="relative min-w-[240px] flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, MAW2708)..."
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
           />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="submit"
             disabled={searching}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {searching ? (
               <>
@@ -96,16 +98,47 @@ function TopSearchBar({
             <button
               type="button"
               onClick={handleClear}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
             >
               Clear
             </button>
           )}
 
+          <div
+            className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+            role="group"
+            aria-label="Link Level View Mode"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeViewMode("tx")}
+              title="Simple view for Shifting Engineers (Ping, Trace, Login, Detail)"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === "tx"
+                  ? "bg-sky-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              TX Status
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeViewMode("rsl")}
+              title="RF / RSL view (Shows Designed RSL, Capacity, TX Power, ATPC)"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                viewMode === "rsl"
+                  ? "bg-sky-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              RSL / RF
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onToggleLegend}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
               showLegendCard
                 ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
                 : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -114,13 +147,13 @@ function TopSearchBar({
           >
             {showLegendCard ? (
               <>
-                <EyeOff className="h-4 w-4" />
+                <EyeOff className="h-3.5 w-3.5" />
                 Hide Legend
               </>
             ) : (
               <>
-                <Eye className="h-4 w-4" />
-                Show Legend
+                <Eye className="h-3.5 w-3.5" />
+                Legend
               </>
             )}
           </button>
@@ -832,6 +865,7 @@ export default function AdminLinkLevelPage() {
   const [ipInfoLoading, setIpInfoLoading] = useState(false);
   const [ipInfoError, setIpInfoError] = useState("");
   const [ipInfoData, setIpInfoData] = useState(null);
+  const [viewMode, setViewMode] = useState("tx");
   const [showLegendCard, setShowLegendCard] = useState(false);
   const [traceLoading, setTraceLoading] = useState(false);
   const [traceError, setTraceError] = useState("");
@@ -1087,6 +1121,25 @@ export default function AdminLinkLevelPage() {
     window.open(loginUrl, "_blank", "noopener,noreferrer");
   }, []);
 
+  const handleView = useCallback(async (nodeOrData) => {
+    const raw = nodeOrData?.data ? nodeOrData.data : nodeOrData;
+    const linkId = raw?.linkId;
+
+    if (!linkId) {
+      return;
+    }
+
+    try {
+      const detail = await queryClient.fetchQuery({
+        queryKey: linkLevelQueryKeys.view(linkId),
+        queryFn: () => getLinkLevelView(linkId),
+      });
+      setViewData(detail);
+    } catch (error) {
+      console.error("Failed to load view detail", error);
+    }
+  }, [queryClient, setViewData]);
+
   const nodes = useMemo(() => {
     return flow.nodes.map((node) => {
       const traceInfo = traceStateByNodeId[node.id];
@@ -1095,6 +1148,7 @@ export default function AdminLinkLevelPage() {
         selected: node.id === selectedNodeId,
         data: {
           ...node.data,
+          viewMode,
           isSelected: node.id === selectedNodeId,
           isPathHighlighted: highlightedNodeIds.has(node.id),
           traceStatus: traceInfo?.status || null,
@@ -1103,6 +1157,7 @@ export default function AdminLinkLevelPage() {
           onPing: handlePing,
           onTracePath: handleTracePath,
           onLogin: handleLogin,
+          onView: handleView,
         },
       };
     });
@@ -1111,21 +1166,25 @@ export default function AdminLinkLevelPage() {
     selectedNodeId,
     highlightedNodeIds,
     traceStateByNodeId,
+    viewMode,
     handlePing,
     handleTracePath,
     handleLogin,
+    handleView,
   ]);
 
   const edges = useMemo(() => {
+    const showRslLabel = viewMode === "rsl";
     return flow.edges.map((edge) => ({
       ...edge,
       selected: highlightedEdgeIds.has(edge.id),
       data: {
         ...edge.data,
+        showRslLabel,
         isPathHighlighted: highlightedEdgeIds.has(edge.id),
       },
     }));
-  }, [flow.edges, highlightedEdgeIds]);
+  }, [flow.edges, highlightedEdgeIds, viewMode]);
 
   const centerTopologyInView = useCallback((duration = 0) => {
     const instance = flowRef.current;
@@ -1304,23 +1363,6 @@ export default function AdminLinkLevelPage() {
     openMenu(event.clientX, event.clientY, node);
   }, [openMenu]);
 
-  const handleView = useCallback(async (node) => {
-    const linkId = node?.data?.linkId;
-
-    if (!linkId) {
-      return;
-    }
-
-    try {
-      const detail = await queryClient.fetchQuery({
-        queryKey: linkLevelQueryKeys.view(linkId),
-        queryFn: () => getLinkLevelView(linkId),
-      });
-      setViewData(detail);
-    } catch (error) {
-      console.error("Failed to load view detail", error);
-    }
-  }, [queryClient, setViewData]);
 
   const handleLoadIpInfo = useCallback(async (node) => {
     const linkId = node?.data?.linkId;
@@ -1377,6 +1419,8 @@ export default function AdminLinkLevelPage() {
         handleClear={handleClear}
         findError={findError}
         searching={searching}
+        viewMode={viewMode}
+        onChangeViewMode={setViewMode}
         showLegendCard={showLegendCard}
         onToggleLegend={() => setShowLegendCard((prev) => !prev)}
       />

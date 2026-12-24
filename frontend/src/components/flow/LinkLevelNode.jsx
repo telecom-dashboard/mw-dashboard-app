@@ -51,6 +51,13 @@ function getNodeStyle(vendorKey, isPop) {
 }
 
 
+function showValue(value) {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return "-";
+  }
+  return value;
+}
+
 function extractHostFromUrl(url) {
   if (!url) return "";
 
@@ -166,7 +173,9 @@ function LinkLevelNode({ data, selected }) {
     }
   };
 
+  const isRslMode = data?.viewMode === "rsl";
   const hasLoginUrl = Boolean(String(data?.loginUrl || data?.login_url || "").trim());
+  const hasLinkDetail = Boolean(data?.linkId);
 
   const handleLoginClick = (e) => {
     e.stopPropagation();
@@ -176,10 +185,18 @@ function LinkLevelNode({ data, selected }) {
     }
   };
 
+  const handleDetailClick = (e) => {
+    e.stopPropagation();
+    if (!hasLinkDetail) return;
+    if (data?.onView) {
+      data.onView(data);
+    }
+  };
+
   return (
     <div
       className={[
-        "relative inline-block min-w-[144px] max-w-[190px] rounded-md border bg-white transition",
+        "relative inline-block min-w-[138px] max-w-[190px] rounded-md border bg-white transition",
         styles.boxClass,
         selected ? "border-red-600 ring-2 ring-red-500" : "",
       ].join(" ")}
@@ -212,36 +229,69 @@ function LinkLevelNode({ data, selected }) {
         className={`rounded-b-[5px] px-1.5 py-1.5 text-[9px] leading-tight ${styles.bodyClass}`}
       >
         {!data.isPop ? (
-          <div className="grid grid-cols-3 gap-1">
-            <button
-              type="button"
-              onClick={handlePingClick}
-              className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
-            >
-              Ping
-            </button>
-            <button
-              type="button"
-              onClick={handleTraceClick}
-              title="Trace POP -> Site path to find break point"
-              className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
-            >
-              Trace
-            </button>
-            <button
-              type="button"
-              onClick={handleLoginClick}
-              disabled={!hasLoginUrl}
-              title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
-              className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
-                hasLoginUrl
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                  : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
-              }`}
-            >
-              Login
-            </button>
-          </div>
+          <>
+            {isRslMode && (
+              <div className="mb-1.5 border-b border-slate-100 pb-1.5">
+                <div className="text-center font-medium">
+                  Capacity: {data.capacityText || "-"}
+                </div>
+                <div className="mt-1 border-t border-slate-100 pt-1 text-[8px]">
+                  <div className="text-center">
+                    <span className="font-medium text-slate-700">TX Power:</span>{" "}
+                    {showValue(data.txPowerS1)}
+                  </div>
+                  <div className="mt-0.5 text-center">
+                    <span className="font-medium text-slate-700">ATPC:</span>{" "}
+                    {showValue(data.atpcS1)}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={handlePingClick}
+                className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
+              >
+                Ping
+              </button>
+              <button
+                type="button"
+                onClick={handleTraceClick}
+                title="Trace POP -> Site path to find break point"
+                className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
+              >
+                Trace
+              </button>
+              <button
+                type="button"
+                onClick={handleLoginClick}
+                disabled={!hasLoginUrl}
+                title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+                className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
+                  hasLoginUrl
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                }`}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={handleDetailClick}
+                disabled={!hasLinkDetail}
+                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
+                  hasLinkDetail
+                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                }`}
+              >
+                Detail
+              </button>
+            </div>
+          </>
         ) : (
           <div className="text-center">{data.capacityText || ""}</div>
         )}
@@ -266,7 +316,11 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.vendor === nextData.vendor &&
     previousData.vendorKey === nextData.vendorKey &&
     previousData.isPop === nextData.isPop &&
+    previousData.viewMode === nextData.viewMode &&
     previousData.capacityText === nextData.capacityText &&
+    previousData.txPowerS1 === nextData.txPowerS1 &&
+    previousData.atpcS1 === nextData.atpcS1 &&
+    previousData.linkId === nextData.linkId &&
     previousData.isSelected === nextData.isSelected &&
     previousData.isPathHighlighted === nextData.isPathHighlighted &&
     previousData.loginUrl === nextData.loginUrl &&
@@ -277,7 +331,8 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.traceLabel === nextData.traceLabel &&
     previousData.onPing === nextData.onPing &&
     previousData.onTracePath === nextData.onTracePath &&
-    previousData.onLogin === nextData.onLogin
+    previousData.onLogin === nextData.onLogin &&
+    previousData.onView === nextData.onView
   );
 }
 

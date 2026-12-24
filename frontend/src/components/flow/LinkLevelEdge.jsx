@@ -57,6 +57,7 @@ function LinkLevelEdge({
 }) {
   const vendor = data?.vendor || "";
   const rslS1 = showValue(data?.rslS1);
+  const showRslLabel = !!data?.showRslLabel;
 
   const isPathHighlighted = !!data?.isPathHighlighted;
   const isEdgeSelected = selected || isPathHighlighted;
@@ -93,21 +94,23 @@ function LinkLevelEdge({
     <>
       <BaseEdge id={id} path={edgePath} style={computedStyle} />
 
-      <EdgeLabelRenderer>
-        <div
-          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 text-[8px] leading-tight text-slate-600 shadow-sm"
-          style={{
-            left: `${labelX}px`,
-            top: `${labelY}px`,
-            whiteSpace: "nowrap",
-          }}
-        >
-          <div>
-            <span className="font-medium text-slate-400">Designed RSL:</span>{" "}
-            {rslS1}
+      {showRslLabel && (
+        <EdgeLabelRenderer>
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 text-[8px] leading-tight text-slate-600 shadow-sm"
+            style={{
+              left: `${labelX}px`,
+              top: `${labelY}px`,
+              whiteSpace: "nowrap",
+            }}
+          >
+            <div>
+              <span className="font-medium text-slate-400">Designed RSL:</span>{" "}
+              {rslS1}
+            </div>
           </div>
-        </div>
-      </EdgeLabelRenderer>
+        </EdgeLabelRenderer>
+      )}
     </>
   );
 }
@@ -128,6 +131,7 @@ function areEdgePropsEqual(previousProps, nextProps) {
     previousData.vendor === nextData.vendor &&
     previousData.vendorKey === nextData.vendorKey &&
     previousData.rslS1 === nextData.rslS1 &&
+    previousData.showRslLabel === nextData.showRslLabel &&
     previousData.isPathHighlighted === nextData.isPathHighlighted
   );
 }
