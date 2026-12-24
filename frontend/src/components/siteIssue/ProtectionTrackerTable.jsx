@@ -43,16 +43,16 @@ export default function ProtectionTrackerTable({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200">
+    <div className="overflow-x-auto rounded-xl border border-slate-300">
       <table className="min-w-max divide-y divide-slate-200 text-left text-xs">
-        <thead className="bg-slate-50 text-slate-700">
-          <tr>
+        <thead className="bg-slate-100 text-slate-800">
+          <tr className="divide-x divide-slate-200">
             {PROTECTION_COLUMNS.map((col, idx) => (
               <th
                 key={col.key}
-                className={`whitespace-nowrap px-3 py-2.5 font-semibold ${
+                className={`whitespace-nowrap px-3 py-2.5 font-bold ${
                   idx === 0
-                    ? "sticky left-0 z-10 bg-slate-50 shadow-[1px_0_0_0_#e2e8f0]"
+                    ? "sticky left-0 z-10 bg-slate-100 shadow-[1px_0_0_0_#cbd5e1]"
                     : ""
                 }`}
               >
@@ -61,11 +61,13 @@ export default function ProtectionTrackerTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-200 bg-white">
           {records.map((row) => (
             <tr
               key={row.id}
-              className={row.is_active_issue ? "bg-rose-50/40" : "bg-white"}
+              className={`divide-x divide-slate-200 hover:bg-sky-50/40 ${
+                row.is_active_issue ? "bg-rose-50/40" : "bg-white"
+              }`}
             >
               {PROTECTION_COLUMNS.map((col, idx) => {
                 const val = row[col.key];
