@@ -23,6 +23,7 @@ import {
   fetchProtectionCheck,
   fetchTrackerDatabaseStatus,
 } from "../api/siteIssueCheckApi";
+import ProtectionRouteSummaryTable from "../components/siteIssue/ProtectionRouteSummaryTable";
 import ProtectionTopologyView from "../components/siteIssue/ProtectionTopologyView";
 import ProtectionTrackerTable from "../components/siteIssue/ProtectionTrackerTable";
 import { useAuth } from "../context/AuthContext";
@@ -634,19 +635,27 @@ export default function ProtectionCheckPage() {
 
         <div className="p-4">
           {viewMode === "topology" && (
-            <ProtectionTopologyView
-              topologyRecords={topologyRecords}
-              routesList={routesList}
-              selectedSvlan={svlanFilter}
-              highlightQuery={appliedQuery}
-              basePath={basePath}
-              onSelectSvlan={handleSelectSvlanFromTopology}
-              emptyMessage={
-                appliedQuery || hasActiveFilters
-                  ? "No POP-to-POP protection routes match the current search or filter."
-                  : "No MW Protection Tracker uploaded yet. Ask an Admin to upload it from Tracker Upload."
-              }
-            />
+            <>
+              <ProtectionRouteSummaryTable
+                topologyRecords={topologyRecords}
+                selectedSvlan={svlanFilter}
+                highlightQuery={appliedQuery}
+                onSelectSvlan={handleSelectSvlanFromTopology}
+              />
+              <ProtectionTopologyView
+                topologyRecords={topologyRecords}
+                routesList={routesList}
+                selectedSvlan={svlanFilter}
+                highlightQuery={appliedQuery}
+                basePath={basePath}
+                onSelectSvlan={handleSelectSvlanFromTopology}
+                emptyMessage={
+                  appliedQuery || hasActiveFilters
+                    ? "No POP-to-POP protection routes match the current search or filter."
+                    : "No MW Protection Tracker uploaded yet. Ask an Admin to upload it from Tracker Upload."
+                }
+              />
+            </>
           )}
 
           {viewMode === "table" && (

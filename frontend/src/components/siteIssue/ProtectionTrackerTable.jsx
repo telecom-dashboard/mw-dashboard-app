@@ -42,6 +42,30 @@ export default function ProtectionTrackerTable({
     return <p className="text-sm text-slate-500">{emptyMessage}</p>;
   }
 
+  // Compute Excel-style rowSpan merging for consecutive identical SVLAN blocks
+  const svlanSpanMap = new Map();
+  let runStart = 0;
+  while (runStart < records.length) {
+    const val = (records[runStart].svlan || "").trim();
+    if (!val) {
+      svlanSpanMap.set(runStart, 1);
+      runStart += 1;
+      continue;
+    }
+    let runEnd = runStart + 1;
+    while (
+      runEnd < records.length &&
+      (records[runEnd].svlan || "").trim() === val
+    ) {
+      runEnd += 1;
+    }
+    svlanSpanMap.set(runStart, runEnd - runStart);
+    for (let k = runStart + 1; k < runEnd; k += 1) {
+      svlanSpanMap.set(k, 0);
+    }
+    runStart = runEnd;
+  }
+
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-300">
       <table className="min-w-max divide-y divide-slate-200 text-left text-xs">
@@ -52,7 +76,7 @@ export default function ProtectionTrackerTable({
                 key={col.key}
                 className={`whitespace-nowrap px-3 py-2.5 font-bold ${
                   idx === 0
-                    ? "sticky left-0 z-10 bg-slate-100 shadow-[1px_0_0_0_#cbd5e1]"
+                    ? "sticky left-0 z-10 bg-sky-100 text-center text-sky-950 shadow-[1px_0_0_0_#cbd5e1]"
                     : ""
                 }`}
               >
@@ -62,30 +86,32 @@ export default function ProtectionTrackerTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200 bg-white">
-          {records.map((row) => (
-            <tr
-              key={row.id}
-              className={`divide-x divide-slate-200 hover:bg-sky-50/40 ${
-                row.is_active_issue ? "bg-rose-50/40" : "bg-white"
-              }`}
-            >
-              {PROTECTION_COLUMNS.map((col, idx) => {
-                const val = row[col.key];
-                const display =
-                  val !== null && val !== undefined && val !== "" ? val : "-";
+          {records.map((row, rowIdx) => {
+            const svlanSpan = svlanSpanMap.get(rowIdx) ?? 1;
+            return (
+              <tr
+                key={row.id}
+                className={`divide-x divide-slate-200 hover:bg-sky-50/40 ${
+                  row.is_active_issue ? "bg-rose-50/40" : "bg-white"
+                }`}
+              >
+                {PROTECTION_COLUMNS.map((col, idx) => {
+                  const val = row[col.key];
+                  const display =
+                    val !== null && val !== undefined && val !== "" ? val : "-";
 
-                if (idx === 0) {
-                  return (
-                    <td
-                      key={col.key}
-                      className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900 shadow-[1px_0_0_0_#e2e8f0] ${
-                        row.is_active_issue ? "bg-rose-50" : "bg-white"
-                      }`}
-                    >
-                      {display}
-                    </td>
-                  );
-                }
+                  if (idx === 0) {
+                    if (svlanSpan === 0) return null;
+                    return (
+                      <td
+                        key={col.key}
+                        rowSpan={svlanSpan}
+                        className="sticky left-0 z-10 whitespace-nowrap bg-emerald-50/80 px-3 py-2.5 text-center align-middle font-mono font-bold text-slate-900 shadow-[1px_0_0_0_#cbd5e1]"
+                      >
+                        {display}
+                      </td>
+                    );
+                  }
 
                 if (col.key === "mw_link_status" && display !== "-") {
                   return (
@@ -130,17 +156,18 @@ export default function ProtectionTrackerTable({
                   );
                 }
 
-                return (
-                  <td
-                    key={col.key}
-                    className="whitespace-nowrap px-3 py-2.5 text-slate-700"
-                  >
-                    {display}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                  return (
+                    <td
+                      key={col.key}
+                      className="whitespace-nowrap px-3 py-2.5 text-slate-700"
+                    >
+                      {display}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

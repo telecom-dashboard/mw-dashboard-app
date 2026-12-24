@@ -540,10 +540,19 @@ def check_protection_links(
     else:
         filtered_rows = matched_rows
 
+    route_first_id: dict[str, int] = {}
+    route_has_issue: dict[str, bool] = {}
+    for rec in all_rows:
+        rk = _route_key(rec)
+        if rk not in route_first_id:
+            route_first_id[rk] = rec.id
+        if _is_mw_issue(rec):
+            route_has_issue[rk] = True
+
     filtered_rows.sort(
         key=lambda r: (
-            0 if _is_mw_issue(r) else 1,
-            _canonical_link_key(r),
+            0 if route_has_issue.get(_route_key(r), False) else 1,
+            route_first_id.get(_route_key(r), r.id),
             r.id,
         )
     )
@@ -553,12 +562,18 @@ def check_protection_links(
     # Build topology_records: complete POP-to-POP chains for all matched routes
     # so searching a single Site ID or Link ID displays the FULL POP-to-POP routes passing through it.
     if query_clean or svlan_clean or status_filter != "all":
-        topo_route_keys = {_route_key(r) for r in filtered_rows}
+        topo_route_keys = sorted(
+            {_route_key(r) for r in filtered_rows},
+            key=lambda rk: (
+                0 if route_has_issue.get(rk, False) else 1,
+                route_first_id.get(rk, 0),
+            ),
+        )
         topology_rows: list[MwProtectionTrackerRecord] = []
-        for rk in sorted(topo_route_keys):
+        for rk in topo_route_keys:
             topology_rows.extend(records_by_route.get(rk, []))
     else:
-        topology_rows = all_rows[:300]
+        topology_rows = list(all_rows)
 
     def _serialize_enriched(rec: MwProtectionTrackerRecord) -> dict:
         item = _serialize_protection(rec)
