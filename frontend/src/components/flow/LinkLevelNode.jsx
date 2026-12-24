@@ -272,7 +272,7 @@ function LinkLevelNode({ data, selected }) {
                   type="button"
                   onClick={handleTraceClick}
                   title="Trace POP -> Site path to find break point"
-                  className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                  className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
                 >
                   Trace
                 </button>
@@ -298,7 +298,7 @@ function LinkLevelNode({ data, selected }) {
                   type="button"
                   onClick={handleTraceClick}
                   title="Trace POP -> Site path to find break point"
-                  className="w-full rounded bg-rose-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-rose-700"
+                  className="w-full rounded bg-sky-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-sky-700"
                 >
                   Trace Path
                 </button>

@@ -112,13 +112,13 @@ function TopSearchBar({
             title="Automatically run 1-Click Path Trace when searching a site"
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
               autoTraceOnSearch
-                ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
                 : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
             }`}
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                autoTraceOnSearch ? "bg-rose-600" : "bg-slate-300"
+                autoTraceOnSearch ? "bg-sky-600" : "bg-slate-300"
               }`}
             />
             Auto-Trace
@@ -559,7 +559,7 @@ function TracePathResultCard({
   return (
     <div
       style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
-      className={`absolute bottom-3 left-14 z-30 overflow-hidden rounded-xl border border-slate-200 bg-white/80 shadow-lg backdrop-blur-sm transition-opacity duration-150 ${
+      className={`absolute bottom-3 right-3 z-30 overflow-hidden rounded-xl border border-slate-200 bg-white/80 shadow-lg backdrop-blur-sm transition-opacity duration-150 ${
         dragging ? "opacity-100 select-none" : "opacity-85 hover:bg-white/95 hover:opacity-100"
       } ${minimized ? "w-auto max-w-[440px]" : "w-[330px] max-w-[calc(100vw-280px)]"}`}
     >
@@ -602,7 +602,7 @@ function TracePathResultCard({
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-[11px] text-slate-400">⋮⋮</span>
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-rose-700">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-sky-700">
                   1-Click Path Trace
                 </div>
                 <div className="truncate text-xs font-bold text-slate-900">
