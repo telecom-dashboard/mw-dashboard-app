@@ -50,12 +50,6 @@ function getNodeStyle(vendorKey, isPop) {
   }
 }
 
-function showValue(value) {
-  if (value === null || value === undefined || String(value).trim() === "") {
-    return "-";
-  }
-  return value;
-}
 
 function extractHostFromUrl(url) {
   if (!url) return "";
@@ -172,10 +166,20 @@ function LinkLevelNode({ data, selected }) {
     }
   };
 
+  const hasLoginUrl = Boolean(String(data?.loginUrl || data?.login_url || "").trim());
+
+  const handleLoginClick = (e) => {
+    e.stopPropagation();
+    if (!hasLoginUrl) return;
+    if (data?.onLogin) {
+      data.onLogin(data);
+    }
+  };
+
   return (
     <div
       className={[
-        "relative inline-block min-w-[126px] max-w-[190px] rounded-md border bg-white transition",
+        "relative inline-block min-w-[144px] max-w-[190px] rounded-md border bg-white transition",
         styles.boxClass,
         selected ? "border-red-600 ring-2 ring-red-500" : "",
       ].join(" ")}
@@ -205,44 +209,39 @@ function LinkLevelNode({ data, selected }) {
       </div>
 
       <div
-        className={`rounded-b-[5px] px-2 py-1 text-[9px] leading-tight ${styles.bodyClass}`}
+        className={`rounded-b-[5px] px-1.5 py-1.5 text-[9px] leading-tight ${styles.bodyClass}`}
       >
         {!data.isPop ? (
-          <>
-            <div className="text-center font-medium">
-              Capacity: {data.capacityText || "-"}
-            </div>
-
-            <div className="mt-1 border-t border-slate-100 pt-1 text-[8px]">
-              <div className="text-center">
-                <span className="font-medium text-slate-700">TX Power:</span>{" "}
-                {showValue(data.txPowerS1)}
-              </div>
-
-              <div className="mt-0.5 text-center">
-                <span className="font-medium text-slate-700">ATPC:</span>{" "}
-                {showValue(data.atpcS1)}
-              </div>
-            </div>
-
-            <div className="mt-1.5 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1.5">
-              <button
-                type="button"
-                onClick={handlePingClick}
-                className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
-              >
-                Ping
-              </button>
-              <button
-                type="button"
-                onClick={handleTraceClick}
-                title="Trace POP -> Site path to find break point"
-                className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
-              >
-                Trace
-              </button>
-            </div>
-          </>
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={handlePingClick}
+              className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
+            >
+              Ping
+            </button>
+            <button
+              type="button"
+              onClick={handleTraceClick}
+              title="Trace POP -> Site path to find break point"
+              className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
+            >
+              Trace
+            </button>
+            <button
+              type="button"
+              onClick={handleLoginClick}
+              disabled={!hasLoginUrl}
+              title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+              className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
+                hasLoginUrl
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+              }`}
+            >
+              Login
+            </button>
+          </div>
         ) : (
           <div className="text-center">{data.capacityText || ""}</div>
         )}
@@ -268,8 +267,6 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.vendorKey === nextData.vendorKey &&
     previousData.isPop === nextData.isPop &&
     previousData.capacityText === nextData.capacityText &&
-    previousData.txPowerS1 === nextData.txPowerS1 &&
-    previousData.atpcS1 === nextData.atpcS1 &&
     previousData.isSelected === nextData.isSelected &&
     previousData.isPathHighlighted === nextData.isPathHighlighted &&
     previousData.loginUrl === nextData.loginUrl &&
@@ -279,7 +276,8 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.traceAvgMs === nextData.traceAvgMs &&
     previousData.traceLabel === nextData.traceLabel &&
     previousData.onPing === nextData.onPing &&
-    previousData.onTracePath === nextData.onTracePath
+    previousData.onTracePath === nextData.onTracePath &&
+    previousData.onLogin === nextData.onLogin
   );
 }
 

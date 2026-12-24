@@ -1080,6 +1080,13 @@ export default function AdminLinkLevelPage() {
     [flow.nodes, nodesById, focusNode]
   );
 
+  const handleLogin = useCallback((nodeOrData) => {
+    const raw = nodeOrData?.data ? nodeOrData.data : nodeOrData;
+    const loginUrl = resolveLoginUrl(raw);
+    if (!loginUrl) return;
+    window.open(loginUrl, "_blank", "noopener,noreferrer");
+  }, []);
+
   const nodes = useMemo(() => {
     return flow.nodes.map((node) => {
       const traceInfo = traceStateByNodeId[node.id];
@@ -1095,6 +1102,7 @@ export default function AdminLinkLevelPage() {
           traceLabel: traceInfo?.statusLabel || null,
           onPing: handlePing,
           onTracePath: handleTracePath,
+          onLogin: handleLogin,
         },
       };
     });
@@ -1105,6 +1113,7 @@ export default function AdminLinkLevelPage() {
     traceStateByNodeId,
     handlePing,
     handleTracePath,
+    handleLogin,
   ]);
 
   const edges = useMemo(() => {
@@ -1346,11 +1355,6 @@ export default function AdminLinkLevelPage() {
     }
   }, [handleLoadIpInfo]);
 
-  const handleLogin = useCallback((node) => {
-    const loginUrl = resolveLoginUrl(node?.data);
-    if (!loginUrl) return;
-    window.open(loginUrl, "_blank", "noopener,noreferrer");
-  }, []);
 
   const handleViewportChange = useCallback((viewport) => {
     if (suppressViewportPersistRef.current) {
