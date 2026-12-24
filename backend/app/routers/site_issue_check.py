@@ -512,6 +512,18 @@ def check_protection_links(
     else:
         matched_rows = list(all_rows)
 
+    # Compute dropdown routes_list scoped to the search query + status filter (before SVLAN isolation)
+    # so searching MWW3128 only lists its 3 matched routes in the dropdown, even after isolating 1 SVLAN.
+    if status_filter in {"issue", "mw_down"}:
+        dropdown_scoped_rows = [r for r in matched_rows if _is_mw_issue(r)]
+    elif status_filter == "working":
+        dropdown_scoped_rows = [r for r in matched_rows if not _is_mw_issue(r)]
+    else:
+        dropdown_scoped_rows = matched_rows
+
+    dropdown_route_keys = {_route_key(r) for r in dropdown_scoped_rows}
+    routes_list = [r for r in routes_list if r["route_key"] in dropdown_route_keys]
+
     svlan_clean = svlan.strip() if svlan and svlan.strip() else ""
     if svlan_clean:
         sv_lower = svlan_clean.lower()

@@ -441,7 +441,7 @@ export default function ProtectionTopologyView({
             className="max-w-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
           >
             <option value="">
-              All Matched Routes ({graph.routeCount})
+              All Matched Routes ({routesList.length})
             </option>
             {routesList.map((r) => (
               <option key={r.route_key} value={r.svlan}>
