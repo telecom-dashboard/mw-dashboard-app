@@ -2,10 +2,12 @@
 
 ဤ Feature သည် Excel ၅ ဖိုင်ကို ကိုယ်တိုင်ဖွင့်ရှာနေရန် မလိုဘဲ PostgreSQL Database ထဲတွင် စုစည်းသိမ်းဆည်းကာ Browser မှ **Site ID / Link ID တစ်ချက်တည်းရိုက်ရှာရုံဖြင့် Issue ရှိ/မရှိ**၊ **Link အားလုံး၏ Utilization** နှင့် **Protection Path & POP-to-POP Topology** ကို ချက်ချင်းစစ်ဆေးနိုင်ရန် တည်ဆောက်ထားပါသည်။
 
-- **Site Issue Check (Issue & >=70% Alert Only)**: `/admin/site-issue-check` (Admin) နှင့် `/client/site-issue-check` (Team ၁၀ ယောက်)
+- **NOC Command Home (`/admin`)**: Global Site Quick-Search (`Trace & Check Site` -> `/admin/link-level?site=<SITE_ID>&trace=1`), Tracker 5 ခု Database Status strip, 3-Tier Sidebar (`Operations`, `Network Data`, `Administration`) နှင့် Header ရှိ **Night / Day Dark Theme Switch**။
+- **Link Level & Trace (Unified 1-Search + 2 Tabs)**: `/admin/link-level` (Admin) နှင့် `/client/link-level` (Client) — Search bar တစ်ခုတည်းဖြင့် **`Topology & Trace`** (1-Click Path Trace, TX Status / RSL-RF view toggle, Smart Multi-IDU Login Picker, POP IP Trace, ALU Java App login guard) နှင့် **`Site Issues`** (live verdict/count badge) ၂ ခုလုံးကို တစ်နေရာတည်းတွင် စစ်ဆေးနိုင်သည်။
+- **Site Issue Check (Standalone Search — Issue & >=70% Alert Only)**: `/admin/site-issue-check` (Admin) နှင့် `/client/site-issue-check` (Team ၁၀ ယောက်)
 - **Utilization Check (All Links + Vendor-wise 80–90% & >90%)**: `/admin/utilization-check` (Admin) နှင့် `/client/utilization-check` (Team ၁၀ ယောက်)
 - **Protection Links & POP-to-POP Topology**: `/admin/protection-links` (Admin) နှင့် `/client/protection-links` (Team ၁၀ ယောက်)
-- **Tracker Upload (Admin Only)**: `/admin/site-issue-upload`
+- **Tracker Upload (Admin Only — Sidebar `Administration -> Tracker Upload`)**: `/admin/site-issue-upload`
 
 *(မှတ်ချက် — မလိုအပ်တော့သော Standalone Topology page `/admin/topology` ကို Sidebar နှင့် Router ထဲမှ ဖယ်ရှားထားပြီးဖြစ်ပါသည်။)*
 

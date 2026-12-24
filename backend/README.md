@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, 5-Tracker 1-Click Site Issue Checker, and MW Link Utilization Check.
+FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, Link Level Live Ping / 1-Click Path Trace, 5-Tracker 1-Click Site Issue Checker, Protection Links, and MW Link Utilization Check.
 
 ## Stack
 
@@ -19,10 +19,18 @@ FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, 5-Tracker
 - `app/db/base.py` — Central model registry used by `docker-entrypoint.sh` (`Base.metadata.create_all(bind=engine)`).
 - `Dockerfile` & `docker-entrypoint.sh` — Non-root (`appuser`) container build installing `libpq5`, `curl`, and `iputils-ping` via Singapore Debian mirror (`ARG APT_MIRROR=https://mirror.sg.gs`, `Acquire::ForceIPv4=true` to bypass Fastly CDN blocks), plus startup bootstrap (auto-creates new tables before Uvicorn workers fork, avoiding multi-worker DDL race conditions, and seeds initial admin user).
 
-## Live Ping Diagnostics (`app/routers/tools.py`)
+## Link Level & Live Ping / Path Trace APIs
 
-- `GET /api/tools/ping?host=<IP_OR_HOST>` — Authenticated endpoint (`admin` or `client`) used by the Link Level page to ping microwave site IPs directly from the backend container.
-- Validates IPv4/IPv6/hostname inputs (`_validate_target`), enforces per-packet (`-W 2` on Linux) and 15-second process timeouts, catches `FileNotFoundError` / `TimeoutExpired` / `OSError` cleanly without HTTP `500`, and classifies ICMP responses into structured `status_code`, `status_label`, and `error_message` fields (`Reachable`, `Reachable (Packet Loss)`, `Request Timed Out`, `TTL Expired`, `Destination Host Unreachable`, `Destination Net Unreachable`, `Destination Unreachable`, `Unknown Host`, `Permission Denied`, `Ping Unavailable`).
+### Link Level (`app/routers/link_level.py`)
+- `GET /api/link-level?search=` — Returns active `site_connectivity` rows joined with `microwave_link_budgets`, including `site_name_s1`, `site_name_s2`, `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port`, `protocol`, `vendor`, `status`, `management_ip`, `ping_ip`, `login_url`, `receive_signal_dbm_s1`, `tx_power_dbm_s1`, and `atpc_1_s1` so the frontend can construct multi-IDU uplink/downlink lists (including POP nodes).
+- `GET /api/link-level/view/{link_id}` — Returns full 40+ field Link Budget / Link Summary metadata for the Link Detail and NE/FE IP modals.
+
+### Live Ping & 1-Click Path Trace (`app/routers/tools.py`)
+- `GET /api/tools/ping?host=<IP_OR_HOST>` — Authenticated endpoint (`admin` or `client`) used to ping individual microwave site IPs directly from the backend container.
+  - Validates IPv4/IPv6/hostname inputs (`_validate_target`), enforces per-packet (`-W 2` on Linux) and 15-second process timeouts, catches `FileNotFoundError` / `TimeoutExpired` / `OSError` cleanly without HTTP `500`, and classifies ICMP responses into structured `status_code`, `status_label`, and `error_message` fields (`Reachable`, `Reachable (Packet Loss)`, `Request Timed Out`, `TTL Expired`, `Destination Host Unreachable`, `Destination Net Unreachable`, `Destination Unreachable`, `Unknown Host`, `Permission Denied`, `Ping Unavailable`).
+- `POST /api/tools/ping-path` — Parallel multi-hop path trace endpoint used by **1-Click Path Trace** on the Link Level page.
+  - Accepts ordered hop nodes (`node_id`, `site_id`, `ip`, `is_pop`) plus `force_refresh` flag.
+  - Pings all unique pingable hop IPs concurrently with a 30-second TTL cache, identifies `last_reachable` and `first_unreachable`, marks `is_break_point`, and returns `summary_status` (`break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`).
 - Requires `sysctls: net.ipv4.ping_group_range: "0 2147483647"` in `docker-compose.yml` so non-root `appuser` can send ICMP echo requests.
 
 ## Site Issue Checker & Utilization Tables & Endpoints

@@ -84,27 +84,26 @@ Mirror အခြားတစ်ခု ပြောင်း build လိုပ�
 docker compose build --build-arg APT_MIRROR=http://ftp.sg.debian.org backend
 ```
 
-## ၅။ Link Level Live Ping Architecture
+## ၅။ Link Level Live Ping နှင့် 1-Click Path Trace Architecture
 
 - **Container Binary & Non-Root Permission**:
   - `backend/Dockerfile` တွင် `iputils-ping` ထည့်သွင်းထားသည်။
   - `docker-compose.yml` ၏ `backend` service တွင် `sysctls: net.ipv4.ping_group_range: "0 2147483647"` ထည့်ထား၍ non-root `appuser` မှ `CAP_NET_RAW` root escalation မလိုဘဲ ICMP ping ပို့နိုင်သည်။
-- **Backend Endpoint (`backend/app/routers/tools.py`)**:
-  - `GET /api/tools/ping?host=<IP_OR_HOST>` (Admin / Client auth required)
-  - Target validation (`_validate_target`) ဖြင့် IPv4/IPv6/hostname စစ်ဆေးပြီး command injection နှင့် leading `-` flag များကို တားဆီးသည်။
-  - Cross-platform ping flags: Linux (`-c 4 -W 2`), macOS (`-c 4 -W 2000`), Windows (`-n 4 -w 2000`) + `timeout=15s` guard (`FileNotFoundError`, `TimeoutExpired`, `OSError` များတွင် HTTP `500` မတက်ဘဲ JSON response ပြန်ပေးသည်)။
-  - Structured classification (`status_code`, `status_label`, `error_message`):
-    - `reachable` -> **Reachable** (Green)
-    - `partial_loss` -> **Reachable (Packet Loss)** (Amber)
-    - `request_timed_out` -> **Request Timed Out** (Red)
-    - `ttl_expired` -> **TTL Expired** (`TTL expired in transit`) (Red)
-    - `dest_host_unreachable` -> **Destination Host Unreachable** (Red)
-    - `dest_net_unreachable` -> **Destination Net Unreachable** (Red)
-    - `dest_unreachable` -> **Destination Unreachable** (Red)
-    - `unknown_host` -> **Unknown Host** (Red)
-    - `permission_denied` / `ping_unavailable` -> **Permission Denied** / **Ping Unavailable** (Red)
-- **Frontend UI (`frontend/src/pages/admin/AdminLinkLevelPage.jsx` & `frontend/src/api/linkLevelApi.js`)**:
-  - `PingResultModal` တွင် color-coded `status_label` badge၊ failure reason (`error_message`) banner၊ packet/RTT stats (`Sent`, `Recv`, `Loss`, `Min`, `Avg`, `Max`) နှင့် Raw Output terminal box ကို ပြသသည်။
+- **Backend Endpoints (`backend/app/routers/tools.py`)**:
+  - `GET /api/tools/ping?host=<IP_OR_HOST>` (Admin / Client auth required) — Single-node live ping။
+    - Target validation (`_validate_target`) ဖြင့် IPv4/IPv6/hostname စစ်ဆေးပြီး command injection နှင့် leading `-` flag များကို တားဆီးသည်။
+    - Cross-platform ping flags: Linux (`-c 4 -W 2`), macOS (`-c 4 -W 2000`), Windows (`-n 4 -w 2000`) + `timeout=15s` guard (`FileNotFoundError`, `TimeoutExpired`, `OSError` များတွင် HTTP `500` မတက်ဘဲ JSON response ပြန်ပေးသည်)။
+    - Structured classification (`status_code`, `status_label`, `error_message`): `Reachable`, `Reachable (Packet Loss)`, `Request Timed Out`, `TTL Expired`, `Destination Host Unreachable`, `Destination Net Unreachable`, `Destination Unreachable`, `Unknown Host`, `Permission Denied`, `Ping Unavailable`။
+  - `POST /api/tools/ping-path` (Admin / Client auth required) — **1-Click Path Trace (Parallel Hop Ping + Break-Point Detection)**။
+    - `POP → Hop1 → ... → Target` (သို့မဟုတ် POP site ၏ unique IDU IP များ) ကို parallel ping စစ်ဆေးပြီး 30s TTL cache (`force_refresh` ဖြင့် bypass နိုင်) ဖြင့် မြန်ဆန်စွာ ပြန်ပေးသည်။
+    - `last_reachable`, `first_unreachable`, `is_break_point` နှင့် `summary_status` (`break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`) ကို အလိုအလျောက် တွက်ချက်ပေးသည်။
+- **Multi-IDU & POP IP Resolution (`backend/app/routers/link_level.py` + `frontend/src/utils/buildLinkLevelFlow.js`)**:
+  - `/api/link-level` မှ per-side `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port` များကို ပို့ပေးထားသဖြင့် Frontend တွင် Node တိုင်း (POP site များအပါအဝင်) အတွက် Uplink/Downlink `siteIdus` list တည်ဆောက်သည်။
+  - Downlink site တစ်ခုကို Trace လုပ်သောအခါ POP hop တွင် `Hop1` ဘက်မျက်နှာမူထားသော POP-side Downlink IDU IP ကို အလိုအလျောက် ရွေးချယ် ping ပေးပြီး Break Point တွေ့ပါက `Last UP` ၏ Downlink IDU ကို 1-click Login / Ping လုပ်နိုင်သည်။
+- **Frontend UI (`AdminLinkLevelPage.jsx`, `SiteIduPickerModal.jsx`, `LinkLevelNode.jsx`)**:
+  - `PingResultModal` တွင် color-coded `status_label` badge၊ failure reason banner၊ `Sent/Recv/Loss/Min/Avg/Max` နှင့် Raw Output ပြသသည်။
+  - `TracePathResultCard` (bottom-right draggable/minimizable) နှင့် node corner badges (`✓`, `✕`, `✕ BREAK`, `!`, `?`) ဖြင့် vendor node color များ မပြောင်းလဲဘဲ break point ကို ချက်ချင်းပြသသည်။
+  - `SiteIduPickerModal` တွင် IP တူသော shared downlink များကို 1 card တည်းအဖြစ် စုစည်းပြသပြီး **ALU** equipment များအတွက် web browser `Login` ကို dim/disable လုပ်ထားသည် (`Ping` ကို ဆက်သုံးနိုင်သည်)။
 
 ## ၆။ Reboot & Restart Persistence Matrix
 

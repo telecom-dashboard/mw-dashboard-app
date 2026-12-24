@@ -1,46 +1,59 @@
 # Frontend
 
-React 19 + Vite + Tailwind CSS single-page app for the MW Dashboard App, 1-Click Site Issue Checker, and MW Link Utilization Check.
+React 19 + Vite + Tailwind CSS v4 single-page app for the MW Dashboard App, Link Level Topology + 1-Click Path Trace, 1-Click Site Issue Checker, Protection Links, and MW Link Utilization Check.
 
 ## Stack
 
 - React 19 + Vite
 - React Router
-- Tailwind CSS
+- Tailwind CSS v4 (with `@custom-variant dark` night-shift theme support)
 - Axios (shared client in `src/api/axios.js` defaulting to `/api`)
 - Lucide React Icons, TanStack Query, Zustand, XYFlow
 
-## Site Issue Checker & Utilization Pages & Components
+## Layout, Navigation & Theme
 
-Search, Utilization Check, and Upload are separated into dedicated pages *(note: the unused standalone Topology placeholder page `/admin/topology` has been removed)*:
+- **3-Tier Categorized Admin Sidebar (`src/constants/adminMenuConfig.js`, `src/components/layout/AdminSidebar.jsx`)**:
+  - **Operations**: `Dashboard`, `Link Level & Trace` *(Primary Workspace)*, `Protection Links`, `Utilization Check`, `Site Issue Check`
+  - **Network Data**: `Link Budget`, `Site Connectivity`, `Site Dependency`
+  - **Administration**: `Tracker Upload` *(directly above Client Pages)*, `Client Pages`, `Users`, `Audit Logs`
+- **NOC Command Home (`src/pages/admin/AdminDashboard.jsx`)**:
+  - Global Quick-Search bar (`Trace & Check Site`) jumping directly to `/admin/link-level?site=<SITE_ID>&trace=1`.
+  - 5-card **Imported Tracker Database Status** strip with live row counts and timestamps.
+  - 3-tier categorized module launchpad highlighting `Link Level & Trace` as the primary workspace.
+- **Night-Shift Dark Theme (`src/context/ThemeContext.jsx`, `src/index.css`, `src/components/layout/AdminLayout.jsx`, `src/components/client/ClientTopNav.jsx`)**:
+  - Day/Night toggle button in both Admin and Client headers persisted to `localStorage` (`mw_dashboard_theme`).
+  - Adapts surfaces, tables, modals, inputs, and ReactFlow canvas to deep slate dark mode while preserving official Link Level vendor node header colors (`NEC`, `ZTE`, `ALU`, `POP`, `SIAE`, `Planned`).
 
+## Core Operations Pages & Components
+
+*(Note: the unused standalone Topology placeholder page `/admin/topology` has been removed.)*
+
+- **Link Level & Trace — Unified 1-Search + 2-Tab Workspace (`src/pages/admin/AdminLinkLevelPage.jsx`, `src/utils/buildLinkLevelFlow.js`, `src/api/linkLevelApi.js`)**:
+  - Routes: `/admin/link-level` (Admin) and `/client/link-level` (Client hybrid page). Supports URL deep-linking (`/admin/link-level?site=<SITE_ID>&trace=1`).
+  - **Unified Top Search Bar + 2 Tabs**: Search once (or click/trace any node) to sync both **`Topology & Trace`** (keeps ReactFlow mounted so zoom/pan/trace badges persist) and **`Site Issues`** (`SiteIssueResultsPanel.jsx`, displaying a live red/amber/green verdict badge right on the tab).
+  - **View Modes & Controls**: **`TX Status`** *(default for Shifting Engineers: sky-blue `Trace Path` hero button + `Ping | Login | Detail` strip)* vs. **`RSL / RF`** *(shows `RSL` edge pill, `Cap`, `TX`, `ATPC`)*, `Auto-Trace` toggle (default ON), and hidden-by-default `Legend` toggle.
+  - **1-Click Path Trace (`TracePathResultCard`)**: Calls `POST /api/tools/ping-path`, shows corner status badges (`✓`, `✕`, `✕ BREAK`, `!`, `?`, spinner) without changing vendor node colors, sits in the bottom-right corner with drag + `Min`/`Expand` + `Re-Trace` (30s cache bypass), resolves POP-side downlink IPs automatically, and includes a 1-click **`Login <LastUp> Downlink (<ip>)`** + **`Ping`** shortcut inside the `✕ BREAK POINT DETECTED` alert.
+  - **Smart Multi-IDU Login Picker (`src/components/flow/SiteIduPickerModal.jsx`)**:
+    - 1 unique IP → direct 1-click Web Login; 2+ unique IPs (cascade/multi-IDU sites and POP sites) → grouped-by-IP modal (`1 card per unique IP`, merging shared links with `2 links shared` badge, direction pills `↓ Downlink → <peer>` / `↑ Uplink ← <parent>`, vendor badge, port, `✕ FACING BREAK` top highlight, `[Ping]`, `[Login]`).
+  - **ALU Java App Guard**: Automatically dims/disables browser `Login` for **ALU** equipment (legacy Java app only) across `LinkLevelNode.jsx`, `SiteIduPickerModal.jsx`, `TracePathResultCard`, `LinkLevelContextMenu.jsx`, and `LinkLevelIpInfoModal.jsx`, while keeping `Ping` active.
+  - **POP Site Parity**: POP nodes (`#4472C4`) carry `siteIdus`, `uniqueIduIpCount`, `Trace Path` (traces all unique POP IDU IPs), `Ping` (opens picker for multi-IDU POPs), `Login (N)`, and `Detail`.
+  - **Live Single-Node Ping (`PingResultModal`)**: Calls `GET /api/tools/ping?host=<IP>` and renders color-coded `status_label` badges, failure reason banner, `Sent / Recv / Loss / Min / Avg / Max` stats, and Raw Output.
 - **Site Issue Check Page (`src/pages/SiteIssueCheckPage.jsx`)**:
   - Routes: `/admin/site-issue-check` (Admin) and `/client/site-issue-check` (Client team).
   - Clean 1-Click Site ID search with compact 5-tracker DB freshness bar, verdict summary, and issue tables (Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links, with a direct link to Utilization Check for `<70%` links).
 - **Utilization Check Page (`src/pages/UtilizationCheckPage.jsx`)**:
-  - Routes: `/admin/utilization-check` (Admin Sidebar -> **Utilization Check**) and `/client/utilization-check` (Client Top Nav -> **Utilization Check**).
-  - Search and filter **all** MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) by Site ID, Link Name, Township, Zone, TX Vendor, Ring ID, or PBA Site.
-  - Features **clickable KPI cards** (`Total Links`, `Over >=70%`, `80% – 90%`, `>90% Critical`, `Under <70%`, `Reported Issues`) and a **Vendor-wise `80% – 90%` & `>90%` card grid** — clicking any vendor or count filters the table and smoothly scrolls directly to the matching link list.
+  - Routes: `/admin/utilization-check` and `/client/utilization-check`.
+  - Search and filter **all** MW radio links (both over-utilized `>=70%` and under-utilized `<70%`) by Site ID, Link Name, Township, Zone, TX Vendor, Ring ID, or PBA Site, with clickable KPI cards and Vendor-wise `80% – 90%` & `>90%` breakdown cards.
 - **Protection Links & POP-to-POP Topology Page (`src/pages/ProtectionCheckPage.jsx`)**:
-  - Routes: `/admin/protection-links` (Admin Sidebar -> **Protection Links**) and `/client/protection-links` (Client Top Nav -> **Protection Links**).
-  - Instant 1-click protection path verdict banner, 4-card KPI summary (including multi-route shared link count), and a prominent 2-tab switcher:
-    - **`POP-to-POP Topology`** *(Default)*: Combines **`ProtectionRouteSummaryTable.jsx`** (`SVLAN`, `POP to POP Paths`, arrow-chained `Hops (MW Link A-B)`, and `Hops / Status`) with **`ProtectionTopologyView.jsx`** (`@xyflow/react` Smart Anchor-Centered Auto-Layout, draggable nodes, `Reset Layout`, `Compact Labels` / `Full Link Labels`, matched-route dropdown, and click-to-inspect multi-route side panel).
-    - **`By Link ID (Excel Table)`**: Original 16-column Excel-style spreadsheet view (`ProtectionTrackerTable.jsx`) with gridlines and vertically merged `SVLAN` cells (`rowSpan`).
+  - Routes: `/admin/protection-links` and `/client/protection-links`.
+  - Instant 1-click protection path verdict banner, 4-card KPI summary, and 2-tab switcher: **`POP-to-POP Topology`** *(Default: `ProtectionRouteSummaryTable.jsx` + `ProtectionTopologyView.jsx`)* and **`By Link ID (Excel Table)`** (`ProtectionTrackerTable.jsx`).
 - **Admin Upload Page (`src/pages/admin/AdminTrackerUploadPage.jsx`)**:
-  - Route: `/admin/site-issue-upload` (Admin Sidebar -> **Tracker Upload**).
-  - 5 dedicated `.xlsx` upload cards (`MW Issue Tracker`, `MW RSL Issue Tracker`, `High Utilization Tracker`, `MW Weekly Utilization Report`, `MW Protection Tracker`) and a tabbed, filterable live preview of uploaded records.
-- **Reusable Column-Exact Tables & Protection Views (`src/components/siteIssue/`)**:
-  - `RslTrackerTable.jsx` — 19 exact RSL columns.
-  - `HighUtilizationTable.jsx` — 20 exact High Utilization columns (sticky `LinkID`).
-  - `WeeklyUtilizationTable.jsx` — MW Weekly Utilization Report columns with `Over (>=70%)` / `Over (>=90%)` / `Under (<70%)` badges.
-  - `ProtectionTrackerTable.jsx` — 16 exact MW Protection columns with Excel gridlines and merged sticky `SVLAN` (`rowSpan`).
-  - `ProtectionRouteSummaryTable.jsx` — Compact `SVLAN` / `POP to POP Paths` / arrow-chained `Hops (MW Link A-B)` summary table.
-  - `ProtectionTopologyView.jsx` — Interactive `@xyflow/react` POP-to-POP multi-route topology with anchor-centered auto-layout, node dragging, compact/full labels, and route inspector.
-  - `ProtectionVisualViews.jsx` — Shared endpoint parsing helper (`parseLinkEndpoints`).
-- **Link Level & Live Ping Diagnostics (`src/pages/admin/AdminLinkLevelPage.jsx`, `src/api/linkLevelApi.js`)**:
-  - Interactive link-level flow view with per-site live ICMP ping (`GET /api/tools/ping?host=<IP>`).
-  - `PingResultModal` renders color-coded `status_label` badges (`Reachable` green, `Reachable (Packet Loss)` amber, failure states red), an explicit failure reason banner (`Request timed out`, `TTL expired in transit`, `Destination host unreachable`, `Destination network unreachable`, `Unknown host`, etc.), `Sent / Recv / Loss / Min / Avg / Max` cards, and the full Raw Output log.
-- **API Client**: `src/api/siteIssueCheckApi.js`, `src/api/linkLevelApi.js`.
+  - Route: `/admin/site-issue-upload` (Admin Sidebar -> **Administration -> Tracker Upload**).
+  - 5 dedicated `.xlsx` upload cards and tabbed filterable live previews.
+- **Reusable Flow & Tracker Components**:
+  - `src/components/flow/`: `LinkLevelNode.jsx`, `LinkLevelEdge.jsx`, `SiteIduPickerModal.jsx`, `LinkLevelViewModal.jsx`, `LinkLevelIpInfoModal.jsx`, `LinkLevelContextMenu.jsx`.
+  - `src/components/siteIssue/`: `SiteIssueResultsPanel.jsx`, `RslTrackerTable.jsx`, `HighUtilizationTable.jsx`, `WeeklyUtilizationTable.jsx`, `ProtectionTrackerTable.jsx`, `ProtectionRouteSummaryTable.jsx`, `ProtectionTopologyView.jsx`, `ProtectionVisualViews.jsx`.
+- **API Clients**: `src/api/siteIssueCheckApi.js`, `src/api/linkLevelApi.js`.
 
 ## Docker & Nginx Serving
 
