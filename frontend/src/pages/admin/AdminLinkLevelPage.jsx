@@ -426,164 +426,290 @@ function TracePathResultCard({
   onRetrace,
   onClear,
 }) {
-  if (!loading && !error && !summary) return null;
+  const [minimized, setMinimized] = useState(false);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragStartRef = useRef(null);
+
+  const visible = Boolean(loading || error || summary);
+
+  useEffect(() => {
+    if (!visible) {
+      setOffset({ x: 0, y: 0 });
+      setMinimized(false);
+      setDragging(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!dragging) return;
+
+    const handleMouseMove = (e) => {
+      if (!dragStartRef.current) return;
+      const dx = e.clientX - dragStartRef.current.clientX;
+      const dy = e.clientY - dragStartRef.current.clientY;
+      setOffset({
+        x: dragStartRef.current.origX + dx,
+        y: dragStartRef.current.origY + dy,
+      });
+    };
+
+    const handleMouseUp = () => {
+      setDragging(false);
+      dragStartRef.current = null;
+    };
+
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+    };
+  }, [dragging]);
+
+  if (!visible) return null;
 
   const results = summary?.results || [];
   const status = summary?.summary_status;
   const lastUp = summary?.last_reachable;
   const firstDown = summary?.first_unreachable;
 
+  const handleHeaderMouseDown = (e) => {
+    if (e.target.closest("button")) return;
+    e.preventDefault();
+    dragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      origX: offset.x,
+      origY: offset.y,
+    };
+    setDragging(true);
+  };
+
+  const compactSummaryText = loading
+    ? `Tracing ${targetLabel || "..."}`
+    : error
+      ? `Trace Error (${targetLabel || "-"})`
+      : status === "break_detected"
+        ? `✕ BREAK: ${lastUp?.site_id || "?"} → ${firstDown?.site_id || "?"}`
+        : status === "all_reachable"
+          ? `✓ ${targetLabel || "Path"}: All ${summary?.pingable_hops || 0} UP`
+          : status === "all_unreachable"
+            ? `✕ ${firstDown?.site_id || targetLabel}: Unreachable`
+            : `${targetLabel || "Path"}: No Pingable IP`;
+
+  const compactStatusColor = loading
+    ? "text-sky-700"
+    : error || status === "break_detected" || status === "all_unreachable"
+      ? "text-rose-700"
+      : status === "all_reachable"
+        ? "text-emerald-700"
+        : "text-amber-700";
+
   return (
-    <div className="absolute left-3 top-3 z-30 w-[330px] max-w-[calc(100vw-280px)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg backdrop-blur-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
-        <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-wide text-rose-700">
-            1-Click Path Trace
+    <div
+      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      className={`absolute bottom-3 left-14 z-30 overflow-hidden rounded-xl border border-slate-200 bg-white/80 shadow-lg backdrop-blur-sm transition-opacity duration-150 ${
+        dragging ? "opacity-100 select-none" : "opacity-85 hover:bg-white/95 hover:opacity-100"
+      } ${minimized ? "w-auto max-w-[440px]" : "w-[330px] max-w-[calc(100vw-280px)]"}`}
+    >
+      {minimized ? (
+        <div
+          onMouseDown={handleHeaderMouseDown}
+          className="flex cursor-move items-center justify-between gap-2.5 bg-slate-50/90 px-3 py-1.5"
+          title="Drag to move"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="text-[10px] text-slate-400">⋮⋮</span>
+            <span className={`truncate text-[11px] font-bold ${compactStatusColor}`}>
+              {compactSummaryText}
+            </span>
           </div>
-          <div className="truncate text-xs font-bold text-slate-900">
-            Target: {targetLabel || "-"}
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          {!loading && (
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={onRetrace}
+              onClick={() => setMinimized(false)}
               className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
-              title="Run fresh ping bypassing 30s cache"
             >
-              Re-Trace
+              Expand
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClear}
-            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
-          >
-            Clear
-          </button>
+            <button
+              type="button"
+              onClick={onClear}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Clear
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div className="p-2.5 text-[11px]">
-        {loading ? (
-          <div className="flex items-center gap-2 py-2 text-slate-600">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />
-            <span>Pinging POP → {targetLabel} hops in parallel...</span>
+      ) : (
+        <>
+          <div
+            onMouseDown={handleHeaderMouseDown}
+            className="flex cursor-move items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2"
+            title="Drag header to move window"
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="text-[11px] text-slate-400">⋮⋮</span>
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wide text-rose-700">
+                  1-Click Path Trace
+                </div>
+                <div className="truncate text-xs font-bold text-slate-900">
+                  Target: {targetLabel || "-"}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {!loading && (
+                <button
+                  type="button"
+                  onClick={onRetrace}
+                  className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                  title="Run fresh ping bypassing 30s cache"
+                >
+                  Re-Trace
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setMinimized(true)}
+                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                title="Minimize window (keeps node status badges)"
+              >
+                Min
+              </button>
+              <button
+                type="button"
+                onClick={onClear}
+                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Clear
+              </button>
+            </div>
           </div>
-        ) : error ? (
-          <div className="rounded border border-rose-200 bg-rose-50 px-2.5 py-2 text-rose-700">
-            {error}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {status === "break_detected" && (
-              <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
-                <div className="font-extrabold text-rose-800">
-                  ✕ BREAK POINT DETECTED
-                </div>
-                <div className="mt-0.5 text-[10px] font-semibold">
-                  Last UP: <span className="font-mono">{lastUp?.site_id}</span> ({" "}
-                  {lastUp?.avg_ms != null ? `${lastUp.avg_ms}ms` : "OK"})
-                </div>
-                <div className="text-[10px] font-semibold text-rose-700">
-                  First DOWN: <span className="font-mono">{firstDown?.site_id}</span> ({" "}
-                  {firstDown?.status_label || "Unreachable"})
-                </div>
+
+          <div className="p-2.5 text-[11px]">
+            {loading ? (
+              <div className="flex items-center gap-2 py-2 text-slate-600">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />
+                <span>Pinging POP → {targetLabel} hops in parallel...</span>
               </div>
-            )}
-
-            {status === "all_reachable" && (
-              <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 font-semibold text-emerald-800">
-                ✓ All {summary.pingable_hops} pingable hop(s) are Reachable
+            ) : error ? (
+              <div className="rounded border border-rose-200 bg-rose-50 px-2.5 py-2 text-rose-700">
+                {error}
               </div>
-            )}
+            ) : (
+              <div className="space-y-2">
+                {status === "break_detected" && (
+                  <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
+                    <div className="font-extrabold text-rose-800">
+                      ✕ BREAK POINT DETECTED
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-semibold">
+                      Last UP: <span className="font-mono">{lastUp?.site_id}</span> ({" "}
+                      {lastUp?.avg_ms != null ? `${lastUp.avg_ms}ms` : "OK"})
+                    </div>
+                    <div className="text-[10px] font-semibold text-rose-700">
+                      First DOWN: <span className="font-mono">{firstDown?.site_id}</span> ({" "}
+                      {firstDown?.status_label || "Unreachable"})
+                    </div>
+                  </div>
+                )}
 
-            {status === "all_unreachable" && (
-              <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
-                <div className="font-extrabold text-rose-800">
-                  ✕ FIRST HOP UNREACHABLE
-                </div>
-                <div className="mt-0.5 text-[10px]">
-                  <span className="font-mono font-bold">{firstDown?.site_id}</span> ({" "}
-                  {firstDown?.ip}) — {firstDown?.status_label}
-                </div>
-              </div>
-            )}
+                {status === "all_reachable" && (
+                  <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 font-semibold text-emerald-800">
+                    ✓ All {summary.pingable_hops} pingable hop(s) are Reachable
+                  </div>
+                )}
 
-            {status === "no_pingable_ips" && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
-                No management IPs found on this path.
-              </div>
-            )}
+                {status === "all_unreachable" && (
+                  <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
+                    <div className="font-extrabold text-rose-800">
+                      ✕ FIRST HOP UNREACHABLE
+                    </div>
+                    <div className="mt-0.5 text-[10px]">
+                      <span className="font-mono font-bold">{firstDown?.site_id}</span> ({" "}
+                      {firstDown?.ip}) — {firstDown?.status_label}
+                    </div>
+                  </div>
+                )}
 
-            <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
-              {results.map((hop) => {
-                const badge =
-                  hop.status_code === "no_ip"
-                    ? { cls: "bg-slate-400 text-white", txt: "?" }
-                    : hop.is_break_point
-                      ? { cls: "bg-rose-600 text-white", txt: "✕ BREAK" }
-                      : hop.reachable
-                        ? hop.status_code === "partial_loss"
-                          ? { cls: "bg-amber-500 text-white", txt: "!" }
-                          : { cls: "bg-emerald-600 text-white", txt: "✓" }
-                        : { cls: "bg-rose-600 text-white", txt: "✕" };
+                {status === "no_pingable_ips" && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+                    No management IPs found on this path.
+                  </div>
+                )}
 
-                return (
-                  <button
-                    key={hop.node_id}
-                    type="button"
-                    onClick={() => onSelectHop?.(hop.node_id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left transition ${
-                      hop.is_break_point
-                        ? "border-rose-300 bg-rose-50 hover:bg-rose-100"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={`inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${badge.cls}`}
+                <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
+                  {results.map((hop) => {
+                    const badge =
+                      hop.status_code === "no_ip"
+                        ? { cls: "bg-slate-400 text-white", txt: "?" }
+                        : hop.is_break_point
+                          ? { cls: "bg-rose-600 text-white", txt: "✕ BREAK" }
+                          : hop.reachable
+                            ? hop.status_code === "partial_loss"
+                              ? { cls: "bg-amber-500 text-white", txt: "!" }
+                              : { cls: "bg-emerald-600 text-white", txt: "✓" }
+                            : { cls: "bg-rose-600 text-white", txt: "✕" };
+
+                    return (
+                      <button
+                        key={hop.node_id}
+                        type="button"
+                        onClick={() => onSelectHop?.(hop.node_id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left transition ${
+                          hop.is_break_point
+                            ? "border-rose-300 bg-rose-50 hover:bg-rose-100"
+                            : "border-slate-200 bg-white/90 hover:bg-slate-50"
+                        }`}
                       >
-                        {badge.txt}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate font-mono text-[10px] font-bold text-slate-900">
-                          {hop.site_id}
-                          {hop.is_pop ? " (POP)" : ""}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className={`inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${badge.cls}`}
+                          >
+                            {badge.txt}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-[10px] font-bold text-slate-900">
+                              {hop.site_id}
+                              {hop.is_pop ? " (POP)" : ""}
+                            </div>
+                            <div className="truncate text-[9px] text-slate-500">
+                              {hop.ip || "No IP"}
+                            </div>
+                          </div>
                         </div>
-                        <div className="truncate text-[9px] text-slate-500">
-                          {hop.ip || "No IP"}
+                        <div className="shrink-0 text-right text-[9px] font-semibold">
+                          {hop.status_code === "no_ip" ? (
+                            <span className="text-slate-400">No IP</span>
+                          ) : hop.reachable ? (
+                            <span className="text-emerald-700">
+                              {hop.avg_ms != null ? `${hop.avg_ms}ms` : "UP"}
+                            </span>
+                          ) : (
+                            <span className="text-rose-700">
+                              {hop.status_label || "DOWN"}
+                            </span>
+                          )}
                         </div>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right text-[9px] font-semibold">
-                      {hop.status_code === "no_ip" ? (
-                        <span className="text-slate-400">No IP</span>
-                      ) : hop.reachable ? (
-                        <span className="text-emerald-700">
-                          {hop.avg_ms != null ? `${hop.avg_ms}ms` : "UP"}
-                        </span>
-                      ) : (
-                        <span className="text-rose-700">
-                          {hop.status_label || "DOWN"}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-1 text-[9px] text-slate-400">
-              <span>
-                {summary?.total_hops || 0} hops • {summary?.elapsed_ms || 0}ms
-              </span>
-              {summary?.cached && <span>Cached (30s)</span>}
-            </div>
+                <div className="flex items-center justify-between border-t border-slate-100 pt-1 text-[9px] text-slate-400">
+                  <span>
+                    {summary?.total_hops || 0} hops • {summary?.elapsed_ms || 0}ms
+                  </span>
+                  {summary?.cached && <span>Cached (30s)</span>}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }
