@@ -1,0 +1,115 @@
+# Network Architecture, Docker Subnet & Link Level Ping Guide
+
+ဤလမ်းညွှန်သည် **MW Dashboard App** ၏ Windows 10 WSL2 Ubuntu + Docker Network ဖွဲ့စည်းပုံ၊ Telecom Management Subnet (`172.17.0.0/16`) နှင့် IP မတိုက်စေရန် Custom Docker Subnet သတ်မှတ်ထားပုံ၊ VPN/DPI Firewall အောက်တွင် WSL2 DNS နှင့် Debian Mirror အလုပ်လုပ်ပုံ၊ နှင့် **Link Level Live Ping** စနစ်အသေးစိတ်ကို မှတ်တမ်းတင်ထားပါသည်။
+
+## ၁။ Network Topology & Traffic Flow
+
+### Inbound (Team LAN -> Dashboard)
+```text
+Team PCs / MacBook (192.168.100.x)
+  -> http://192.168.100.100:8080 (Windows 10 Host: DESKTOP-EBK9GB0, Firewall TCP 8080)
+  -> Windows netsh interface portproxy (0.0.0.0:8080 -> <WSL2 eth0 IP>:8080)
+  -> WSL2 Ubuntu eth0 (NAT, e.g. 172.22.x.x)
+  -> Docker Compose network mw_net (allocated from 192.168.244.0/22, /24 per network)
+     ├── mw-dashboard-frontend (Nginx :8080, serves React SPA & proxies /api/)
+     ├── mw-dashboard-backend  (FastAPI/Uvicorn :8000, non-root appuser)
+     └── mw-dashboard-db       (PostgreSQL 16 :5432, volume mw_dashboard_postgres_data)
+```
+
+### Outbound (Dashboard Ping -> Telecom MW Equipment)
+```text
+AdminLinkLevelPage.jsx -> GET /api/tools/ping?host=172.17.40.8
+  -> mw-dashboard-backend (192.168.244.x, iputils-ping via ping_group_range)
+  -> WSL2 Ubuntu eth0 NAT
+  -> Windows 10 Host LAN interface (192.168.100.100)
+  -> Telecom MW Management Network (172.17.x.x, e.g. 172.17.40.8, 172.17.40.47)
+```
+
+## ၂။ Custom Docker Subnet Configuration (Mandatory for `172.17.x.x` Telecom IPs)
+
+Docker Engine ၏ default `docker0` bridge subnet သည် **`172.17.0.0/16`** (`172.17.0.1`) ဖြစ်ပြီး default compose pool မှာ `172.17.0.0/16` – `172.31.0.0/16` ဖြစ်သည်။ Telecom Microwave site IP များ (`172.17.40.8`, `172.17.40.47` စသည်) နှင့် subnet တိုက်နေပါက WSL2 နှင့် container များမှ ping ပို့တိုင်း local `docker0` (`172.17.0.1`) ထဲသို့ ဝင်သွားပြီး `Destination Host Unreachable` ဖြစ်ပါသည်။
+
+ထို့ကြောင့် WSL2 Ubuntu ၏ `/etc/docker/daemon.json` တွင် `172.16.0.0/12`, `10.0.0.0/8`, နှင့် Office LAN `192.168.100.0/24` တို့နှင့် လုံးဝမတိုက်သော subnet ကို အမြဲတမ်း သတ်မှတ်ထားရမည် —
+
+```json
+{
+  "dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"],
+  "bip": "192.168.240.1/24",
+  "default-address-pools": [
+    {
+      "base": "192.168.244.0/22",
+      "size": 24
+    }
+  ]
+}
+```
+
+| Interface / Pool | CIDR | Purpose |
+| :--- | :--- | :--- |
+| Office LAN (Windows Host) | `192.168.100.0/24` | Team access (`192.168.100.100:8080`) |
+| Telecom MW Management | `172.17.0.0/16` | Microwave site management IPs (routed via Windows host) |
+| WSL2 Virtual NAT (`eth0`) | `172.22.x.x/20` (dynamic) | Windows <-> WSL2 bridge (`portproxy` target) |
+| Docker `docker0` (`bip`) | `192.168.240.1/24` | Default Docker bridge (no `172.17.x.x` overlap) |
+| Docker Compose Pool | `192.168.244.0/22` (`/24` blocks) | `mw-dashboard-app_mw_net` (`192.168.244.0/24` – `192.168.247.0/24`) |
+
+## ၃။ WSL2 Static DNS နှင့် Outline VPN / DPI Firewall ကိုင်တွယ်ပုံ
+
+Windows 10 တွင် Outline VPN ဖွင့်သုံးသည့်အခါ WSL2 ၏ auto-generated virtual gateway DNS (`172.22.x.1:53`) သည် UDP timeout ဖြစ်ပြီး `git pull` နှင့် `docker compose build` တွင် `Could not resolve host` တက်တတ်သည်။
+
+WSL2 Ubuntu တွင် အောက်ပါဖိုင် ၂ ခုကို အမြဲတမ်း သတ်မှတ်ထားပါ —
+
+- **`/etc/wsl.conf`**:
+  ```ini
+  [boot]
+  systemd=true
+
+  [network]
+  generateResolvConf = false
+  ```
+- **`/etc/resolv.conf`** (symlink ကို `rm -f /etc/resolv.conf` ဖျက်ပြီး regular file အဖြစ် ဖန်တီးထားသည်):
+  ```text
+  nameserver 8.8.4.4
+  nameserver 8.8.8.8
+  nameserver 1.1.1.1
+  ```
+
+> **သတိပြုရန်**: `git pull` / `docker compose --build` အတွက် VPN ဖွင့်သုံးပြီးပါက Telecom internal IP (`172.17.x.x`) များကို ping ပြန်စမ်းချိန်တွင် **VPN ကို ပြန်ပိတ်ထားပါ** (full-tunnel VPN ဖွင့်ထားပါက internal route များ VPN ဘက်သို့ ရောက်သွားနိုင်သည်)။
+
+## ၄။ Debian APT Mirror (`backend/Dockerfile`)
+
+`deb.debian.org` သည် Fastly CDN (`151.101.x.x`) သို့ ညွှန်းနေပြီး ISP/DPI firewall ကြောင့် port 80/443 နှစ်ခုလုံး timeout ဖြစ်နိုင်သည်။ ထို့ကြောင့် `backend/Dockerfile` တွင် Singapore mirror **`https://mirror.sg.gs`** (`/debian` နှင့် `/debian-security` နှစ်ခုလုံး ပါဝင်) ကို default `ARG APT_MIRROR` အဖြစ် သတ်မှတ်ထားပြီး `Acquire::ForceIPv4=true` ဖြင့် build လုပ်သည်။
+
+Mirror အခြားတစ်ခု ပြောင်း build လိုပါက —
+```bash
+docker compose build --build-arg APT_MIRROR=http://ftp.sg.debian.org backend
+```
+
+## ၅။ Link Level Live Ping Architecture
+
+- **Container Binary & Non-Root Permission**:
+  - `backend/Dockerfile` တွင် `iputils-ping` ထည့်သွင်းထားသည်။
+  - `docker-compose.yml` ၏ `backend` service တွင် `sysctls: net.ipv4.ping_group_range: "0 2147483647"` ထည့်ထား၍ non-root `appuser` မှ `CAP_NET_RAW` root escalation မလိုဘဲ ICMP ping ပို့နိုင်သည်။
+- **Backend Endpoint (`backend/app/routers/tools.py`)**:
+  - `GET /api/tools/ping?host=<IP_OR_HOST>` (Admin / Client auth required)
+  - Target validation (`_validate_target`) ဖြင့် IPv4/IPv6/hostname စစ်ဆေးပြီး command injection နှင့် leading `-` flag များကို တားဆီးသည်။
+  - Cross-platform ping flags: Linux (`-c 4 -W 2`), macOS (`-c 4 -W 2000`), Windows (`-n 4 -w 2000`) + `timeout=15s` guard (`FileNotFoundError`, `TimeoutExpired`, `OSError` များတွင် HTTP `500` မတက်ဘဲ JSON response ပြန်ပေးသည်)။
+  - Structured classification (`status_code`, `status_label`, `error_message`):
+    - `reachable` -> **Reachable** (Green)
+    - `partial_loss` -> **Reachable (Packet Loss)** (Amber)
+    - `request_timed_out` -> **Request Timed Out** (Red)
+    - `ttl_expired` -> **TTL Expired** (`TTL expired in transit`) (Red)
+    - `dest_host_unreachable` -> **Destination Host Unreachable** (Red)
+    - `dest_net_unreachable` -> **Destination Net Unreachable** (Red)
+    - `dest_unreachable` -> **Destination Unreachable** (Red)
+    - `unknown_host` -> **Unknown Host** (Red)
+    - `permission_denied` / `ping_unavailable` -> **Permission Denied** / **Ping Unavailable** (Red)
+- **Frontend UI (`frontend/src/pages/admin/AdminLinkLevelPage.jsx` & `frontend/src/api/linkLevelApi.js`)**:
+  - `PingResultModal` တွင် color-coded `status_label` badge၊ failure reason (`error_message`) banner၊ packet/RTT stats (`Sent`, `Recv`, `Loss`, `Min`, `Avg`, `Max`) နှင့် Raw Output terminal box ကို ပြသသည်။
+
+## ၆။ Reboot & Restart Persistence Matrix
+
+| Event | `/etc/docker/daemon.json` & `/etc/wsl.conf` | Containers & Ping | `portproxy` (`192.168.100.100:8080`) | Manual Action Needed? |
+| :--- | :--- | :--- | :--- | :--- |
+| **Windows 10 Host Reboot / Power Outage** | Persisted | Auto-started by `start_wsl_docker.ps1` | Auto-updated to new `eth0` IP | **None** (Task Scheduler handles all) |
+| **Manual `wsl --shutdown` (no reboot)** | Persisted | Needs `start_wsl_docker.ps1` | Needs refresh (new `eth0` IP) | Run `start_wsl_docker.ps1` once in Admin PowerShell |
+| **Container Restart (`docker compose restart`)** | Persisted | Persisted | Unchanged (`eth0` IP unchanged) | **None** |

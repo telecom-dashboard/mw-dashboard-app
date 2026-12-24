@@ -6,9 +6,17 @@ For the full step-by-step Burmese setup, BIOS settings, `.wslconfig`, and troubl
 
 ## Active Deployment Stack
 
-- `docker-compose.yml` — Runs `mw-dashboard-db` (PostgreSQL 16, `mem_limit: 2g`), `mw-dashboard-backend` (FastAPI non-root `appuser`, `mem_limit: 2g`), and `mw-dashboard-frontend` (Nginx on port `8080`, `mem_limit: 256m`) with `restart: unless-stopped`, healthchecks on all 3 services, JSON log rotation (`max-size: 10m`, `max-file: 3`), and persistent volume `mw_dashboard_postgres_data`.
+- `docker-compose.yml` — Runs `mw-dashboard-db` (PostgreSQL 16, `mem_limit: 2g`), `mw-dashboard-backend` (FastAPI non-root `appuser`, `mem_limit: 2g`, `sysctls: net.ipv4.ping_group_range: "0 2147483647"` for non-root ICMP ping), and `mw-dashboard-frontend` (Nginx on port `8080`, `mem_limit: 256m`) with `restart: unless-stopped`, healthchecks on all 3 services, JSON log rotation (`max-size: 10m`, `max-file: 3`), and persistent volume `mw_dashboard_postgres_data`.
 - **Host path**: `D:\HZ\issue_db\mw-dashboard-app` (`/mnt/d/HZ/issue_db/mw-dashboard-app` inside WSL2 Ubuntu).
 - **Team LAN endpoint**: `192.168.100.100:8080` (forwarded via Windows `netsh interface portproxy` + Firewall TCP `8080`).
+
+## WSL2 Host & Docker Network Configuration (Permanent)
+
+To prevent Docker's default `172.17.0.0/16` bridge from hijacking telecom management IPs (`172.17.x.x`) and to keep DNS working when Windows VPN clients are active, configure these permanent files inside WSL2 Ubuntu (full details in [docs/NETWORK_AND_PING_ARCHITECTURE.md](../docs/NETWORK_AND_PING_ARCHITECTURE.md)):
+
+- `/etc/docker/daemon.json`: Sets `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"]`.
+- `/etc/wsl.conf`: Sets `[boot] systemd=true` and `[network] generateResolvConf = false`.
+- `/etc/resolv.conf`: Static `nameserver 8.8.4.4`, `8.8.8.8`, `1.1.1.1` (regular file, not symlink).
 
 ## Windows Automation Scripts (`deploy/windows/`)
 
@@ -20,7 +28,7 @@ Scheduled in **Windows Task Scheduler** (`At startup`, 30s delay, *Run whether u
 - Waits up to 60 seconds (12 retries) for `docker info` to become ready.
 - Runs offline-safe `docker compose up -d` in `/mnt/d/HZ/issue_db/mw-dashboard-app`.
 - Ensures Windows Defender Firewall inbound rule for TCP `8080` exists.
-- Resolves and strictly validates the WSL2 `eth0` IPv4 in PowerShell (`ip -4 -o addr show dev eth0` + PowerShell regex, avoiding bash/awk quoting issues and Docker bridge IPs like `172.17.x.x`), then refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
+- Resolves and strictly validates the WSL2 `eth0` IPv4 in PowerShell (`ip -4 -o addr show dev eth0` + PowerShell regex, avoiding bash/awk quoting issues and Docker bridge IPs), then refreshes `netsh interface portproxy` (`0.0.0.0:8080` -> `<WSL2_IP>:8080`).
 - Launches a hidden background WSL2 keep-alive process (`wsl.exe -d Ubuntu -u root -- sleep infinity`) if not already running so Windows 10 never auto-terminates the WSL2 VM on idle when no terminal window is open.
 - Writes timestamped diagnostics and container statuses to `startup.log`.
 

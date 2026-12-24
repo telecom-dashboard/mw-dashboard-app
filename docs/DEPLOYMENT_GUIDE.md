@@ -8,6 +8,7 @@
 
 - **`mw-dashboard-db` (`postgres:16-alpine`, `mem_limit: 2g`)**: Excel ၅ ဖိုင် (MW Issue Tracker, MW RSL Issue Tracker, High Utilization Tracker, MW Weekly Utilization Report, MW Protection Tracker) ၏ Data များနှင့် `mw-dashboard-app` Data အားလုံးကို သိမ်းဆည်းသည်။ Persistent Volume (`mw_dashboard_postgres_data`) နှင့် PostgreSQL WAL (Write-Ahead Logging) ဖြင့် သိမ်းထား၍ မီးပြတ်ပြီး Restart ကျလည်း Data မပျောက်ပါ။
 - **`mw-dashboard-backend` (`python:3.12-slim`, Non-root `appuser`, `mem_limit: 2g`)**: FastAPI + SQLAlchemy (Connection Pooled: `pool_size=5`, `max_overflow=10`, `pool_recycle=1800`) + OpenPyXL API Server (Port `8000`)။
+  - `backend/Dockerfile` တွင် `iputils-ping` ပါဝင်ပြီး Singapore Debian mirror (`ARG APT_MIRROR=https://mirror.sg.gs`, `Acquire::ForceIPv4=true`) ကို သုံးထားသည်။ `docker-compose.yml` တွင် `sysctls: net.ipv4.ping_group_range: "0 2147483647"` ထည့်ထား၍ non-root `appuser` မှ Link Level live ping ပို့နိုင်သည်။
   - Production (`APP_ENV=production`) တွင် `SECRET_KEY` (အနည်းဆုံး 16 chars, 32+ အကြံပြု) နှင့် `DB_PASSWORD` မပါပါက Fail-fast စစ်ဆေးပြီး Swagger `/docs` ကို အလိုအလျောက် ပိတ်ထားသည်။
   - `/api/health` သည် PostgreSQL ကို `SELECT 1` ဖြင့် တိုက်ရိုက်စစ်ဆေးပြီး DB ပြတ်နေပါက HTTP `503` ပြန်ပေးသည်။
   - `docker-entrypoint.sh` တွင် Uvicorn worker များ မခွဲမီ Database Table များ အလိုအလျောက် ဖန်တီးပြီး Initial Admin Account ကို Seed လုပ်ပေးသည်။
@@ -26,7 +27,43 @@
 
 1. **Admin PowerShell** တွင် `wsl --install -d Ubuntu` Run ပြီး PC ကို Restart ချပါ။
    - *(Progress bar `0.0%` တွင် အကြာကြီးရပ်နေပါက `Ctrl+C` ရပ်၊ PC Restart ချပြီး `wsl --update --web-download` နှင့် `wsl --install -d Ubuntu --web-download` ဖြင့် သွင်းပါ)*။
-2. Ubuntu Terminal ထဲတွင် Docker Engine နှင့် Docker Compose plugin ကို သွင်းပြီး `service docker start` ဖြင့် စတင်ပါ။
+2. Ubuntu Terminal ထဲတွင် Docker Engine နှင့် Docker Compose plugin ကို သွင်းပါ။
+3. **WSL2 Static DNS နှင့် Docker Custom Subnet ချိန်ထားပါ (မဖြစ်မနေ လုပ်ရန်)**:
+   - Docker ၏ default `docker0` subnet (`172.17.0.0/16`) သည် Telecom MW site IP များ (`172.17.x.x`) နှင့် တိုက်နေတတ်ပြီး Outline VPN ဖွင့်ချိန် WSL2 auto-DNS (`172.22.x.1:53`) timeout ဖြစ်တတ်သောကြောင့် အောက်ပါ config များကို အမြဲတမ်း သတ်မှတ်ထားပါ (အသေးစိတ်: [docs/NETWORK_AND_PING_ARCHITECTURE.md](./NETWORK_AND_PING_ARCHITECTURE.md)) —
+   ```bash
+   cat << 'EOF' > /etc/wsl.conf
+   [boot]
+   systemd=true
+
+   [network]
+   generateResolvConf = false
+   EOF
+
+   rm -f /etc/resolv.conf
+   cat << 'EOF' > /etc/resolv.conf
+   nameserver 8.8.4.4
+   nameserver 8.8.8.8
+   nameserver 1.1.1.1
+   EOF
+
+   mkdir -p /etc/docker
+   cat << 'EOF' > /etc/docker/daemon.json
+   {
+     "dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"],
+     "bip": "192.168.240.1/24",
+     "default-address-pools": [
+       {
+         "base": "192.168.244.0/22",
+         "size": 24
+       }
+     ]
+   }
+   EOF
+
+   service docker stop
+   ip link delete docker0 2>/dev/null || true
+   service docker start
+   ```
 
 ## ၄။ Project Clone နှင့် Environment Configuration (`.env`) ပြင်ဆင်ခြင်း
 
@@ -161,12 +198,17 @@ vmIdleTimeout=-1
      ```
 4. **`127.0.0.1:8080` ဝင်ရသော်လည်း တခြား PC မှ LAN IP (`192.168.100.100:8080`) ဝင်မရခြင်း**:
    - Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ (`Connect to ipv4` အောက်တွင် သန့်ရှင်းသော WSL2 IPv4 တစ်ခုတည်း ဥပမာ `172.22.x.x` ဖြစ်နေရမည်)။
-5. **`docker compose up -d --build` တွင် `network is unreachable` (IPv6) တက်ခြင်း**:
-   - Image များ တစ်ခါ Build ပြီးသားဖြစ်ပါက `--build` မထည့်ဘဲ `docker compose up -d` ဖြင့်သာ Run ပါ။
-6. **Backend / DB Health နှင့် Log စစ်ရန်**:
+5. **`docker compose up -d --build` တွင် `deb.debian.org` (Fastly `151.101.x.x`) timeout သို့မဟုတ် `network is unreachable` (IPv6) တက်ခြင်း**:
+   - `backend/Dockerfile` တွင် `APT_MIRROR=https://mirror.sg.gs` နှင့် `Acquire::ForceIPv4=true` ပါပြီးသားဖြစ်သည်။ အခြား mirror စမ်းလိုပါက `docker compose build --build-arg APT_MIRROR=http://ftp.sg.debian.org backend` သုံးပါ။ Image များ build ပြီးသားဖြစ်ပါက offline start အတွက် `docker compose up -d` ဖြင့်သာ Run ပါ။
+6. **Outline VPN ဖွင့်ထားချိန် WSL2 တွင် `Could not resolve host: github.com` သို့မဟုတ် `172.22.x.1:53: i/o timeout` တက်ခြင်း**:
+   - အပိုင်း ၃ (အဆင့် ၃) ပါ `/etc/wsl.conf`, `/etc/resolv.conf`, နှင့် `/etc/docker/daemon.json` (`8.8.4.4`, `8.8.8.8`, `1.1.1.1`) ကို သတ်မှတ်ပြီး `service docker restart` လုပ်ပါ။
+7. **Windows PowerShell မှ `172.17.x.x` ping ရသော်လည်း WSL2 / Dashboard မှ `From 172.17.0.1 Destination Host Unreachable` တက်ခြင်း**:
+   - Docker ၏ default `docker0` (`172.17.0.0/16`) နှင့် Telecom IP တိုက်နေခြင်း ဖြစ်သည်။ `docker compose down` -> `/etc/docker/daemon.json` တွင် `bip: 192.168.240.1/24` နှင့် `default-address-pools: 192.168.244.0/22` ပြောင်း -> `service docker stop && ip link delete docker0 2>/dev/null || true && service docker start` -> `docker compose up -d` ပြန် Run ပါ။ *(Build အတွက် VPN ဖွင့်ထားပါက Telecom ping မစမ်းမီ VPN ကို ပြန်ပိတ်ပါ။)*
+8. **Backend / DB Health၊ Ping နှင့် Log စစ်ရန်**:
    ```bash
    docker compose ps
    curl -s 127.0.0.1:8080/api/health
+   docker exec -it mw-dashboard-backend ping -c 4 -W 2 172.17.40.8
    docker logs mw-dashboard-backend --tail 50
    docker logs mw-dashboard-db --tail 50
    ```

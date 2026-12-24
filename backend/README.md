@@ -15,9 +15,15 @@ FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, 5-Tracker
 - `app/core/` — Runtime config (`config.py` with fail-fast production secret validation & URL-encoded DB credentials), pooled database engine (`database.py`), and JWT/bcrypt security helpers (`security.py`).
 - `app/models/` — SQLAlchemy models, including `site_issue_tracker.py` for the 5 MW tracker tables and import batch metadata.
 - `app/utils/site_issue_parser.py` — Excel parsers, site-ID token extractor (`extract_site_tokens`), and status normalizers for all 5 trackers.
-- `app/routers/` — API route handlers (`auth`, `users`, `tools`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
+- `app/routers/` — API route handlers (`audit_logs`, `auth`, `users`, `tools`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
 - `app/db/base.py` — Central model registry used by `docker-entrypoint.sh` (`Base.metadata.create_all(bind=engine)`).
-- `Dockerfile` & `docker-entrypoint.sh` — Non-root (`appuser`) container build and startup bootstrap (auto-creates new tables before Uvicorn workers fork, avoiding multi-worker DDL race conditions, and seeds initial admin user).
+- `Dockerfile` & `docker-entrypoint.sh` — Non-root (`appuser`) container build installing `libpq5`, `curl`, and `iputils-ping` via Singapore Debian mirror (`ARG APT_MIRROR=https://mirror.sg.gs`, `Acquire::ForceIPv4=true` to bypass Fastly CDN blocks), plus startup bootstrap (auto-creates new tables before Uvicorn workers fork, avoiding multi-worker DDL race conditions, and seeds initial admin user).
+
+## Live Ping Diagnostics (`app/routers/tools.py`)
+
+- `GET /api/tools/ping?host=<IP_OR_HOST>` — Authenticated endpoint (`admin` or `client`) used by the Link Level page to ping microwave site IPs directly from the backend container.
+- Validates IPv4/IPv6/hostname inputs (`_validate_target`), enforces per-packet (`-W 2` on Linux) and 15-second process timeouts, catches `FileNotFoundError` / `TimeoutExpired` / `OSError` cleanly without HTTP `500`, and classifies ICMP responses into structured `status_code`, `status_label`, and `error_message` fields (`Reachable`, `Reachable (Packet Loss)`, `Request Timed Out`, `TTL Expired`, `Destination Host Unreachable`, `Destination Net Unreachable`, `Destination Unreachable`, `Unknown Host`, `Permission Denied`, `Ping Unavailable`).
+- Requires `sysctls: net.ipv4.ping_group_range: "0 2147483647"` in `docker-compose.yml` so non-root `appuser` can send ICMP echo requests.
 
 ## Site Issue Checker & Utilization Tables & Endpoints
 

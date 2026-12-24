@@ -29,7 +29,10 @@ Search, Utilization Check, and Upload are separated into dedicated pages *(note:
   - `HighUtilizationTable.jsx` — 20 exact High Utilization columns (sticky `LinkID`).
   - `WeeklyUtilizationTable.jsx` — MW Weekly Utilization Report columns with `Over (>=70%)` / `Over (>=90%)` / `Under (<70%)` badges.
   - `ProtectionTrackerTable.jsx` — 16 exact MW Protection columns (sticky `SVLAN`).
-- **API Client**: `src/api/siteIssueCheckApi.js`.
+- **Link Level & Live Ping Diagnostics (`src/pages/admin/AdminLinkLevelPage.jsx`, `src/api/linkLevelApi.js`)**:
+  - Interactive link-level flow view with per-site live ICMP ping (`GET /api/tools/ping?host=<IP>`).
+  - `PingResultModal` renders color-coded `status_label` badges (`Reachable` green, `Reachable (Packet Loss)` amber, failure states red), an explicit failure reason banner (`Request timed out`, `TTL expired in transit`, `Destination host unreachable`, `Destination network unreachable`, `Unknown host`, etc.), `Sent / Recv / Loss / Min / Avg / Max` cards, and the full Raw Output log.
+- **API Client**: `src/api/siteIssueCheckApi.js`, `src/api/linkLevelApi.js`.
 
 ## Docker & Nginx Serving
 
