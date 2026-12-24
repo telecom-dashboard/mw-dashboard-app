@@ -3,6 +3,12 @@ import { X } from "lucide-react";
 
 const normalizeId = (value = "") => String(value || "").trim().toUpperCase();
 
+function isAluVendor(vendor = "", vendorKey = "") {
+  const vk = String(vendorKey || "").trim().toUpperCase();
+  const v = String(vendor || "").trim().toUpperCase();
+  return vk === "ALU" || v.includes("ALU");
+}
+
 function getVendorBadgeClass(vendorKey) {
   switch (vendorKey) {
     case "NEC":
@@ -69,29 +75,90 @@ function SiteIduPickerModal({
     };
   }, [open, onClose]);
 
-  const sortedIdus = useMemo(() => {
+  const groupedIdus = useMemo(() => {
     const breakPeer = normalizeId(breakTargetSiteId);
-    const enriched = (idus || []).map((idu) => {
-      const peer = normalizeId(idu.peerSite);
+    const byIp = new Map();
+
+    (idus || []).forEach((idu, idx) => {
+      const cleanIp = String(idu?.ip || "").trim();
+      const groupKey = cleanIp || `no-ip-${idx}`;
+      const peer = normalizeId(idu?.peerSite);
       const isFacingBreak =
-        Boolean(breakPeer) && idu.direction === "downlink" && peer === breakPeer;
-      return { ...idu, isFacingBreak };
+        Boolean(breakPeer) && idu?.direction === "downlink" && peer === breakPeer;
+
+      const linkEntry = {
+        direction: idu?.direction || "downlink",
+        peerSite: idu?.peerSite || "",
+        port: String(idu?.port || "").trim(),
+        linkId: String(idu?.linkId || "").trim(),
+        isFacingBreak,
+      };
+
+      if (!byIp.has(groupKey)) {
+        byIp.set(groupKey, {
+          ip: cleanIp,
+          vendor: idu?.vendor || "",
+          vendorKey: idu?.vendorKey || "DEFAULT",
+          protocol: idu?.protocol || "",
+          loginUrl: idu?.loginUrl || "",
+          direction: idu?.direction || "downlink",
+          peerSite: idu?.peerSite || "",
+          isFacingBreak,
+          hasDownlink: idu?.direction === "downlink",
+          hasUplink: idu?.direction === "uplink",
+          isAlu: isAluVendor(idu?.vendor, idu?.vendorKey),
+          links: [linkEntry],
+        });
+      } else {
+        const group = byIp.get(groupKey);
+        const dup = group.links.some(
+          (l) =>
+            l.direction === linkEntry.direction &&
+            normalizeId(l.peerSite) === normalizeId(linkEntry.peerSite) &&
+            l.port === linkEntry.port
+        );
+        if (!dup) {
+          group.links.push(linkEntry);
+        }
+        if (isFacingBreak) {
+          group.isFacingBreak = true;
+          group.peerSite = idu?.peerSite || group.peerSite;
+          group.direction = "downlink";
+        }
+        if (idu?.direction === "downlink") group.hasDownlink = true;
+        if (idu?.direction === "uplink") group.hasUplink = true;
+        if (!group.vendor && idu?.vendor) {
+          group.vendor = idu.vendor;
+          group.vendorKey = idu.vendorKey || group.vendorKey;
+        }
+        if (!group.loginUrl && idu?.loginUrl) {
+          group.loginUrl = idu.loginUrl;
+        }
+        if (isAluVendor(idu?.vendor, idu?.vendorKey)) {
+          group.isAlu = true;
+        }
+      }
     });
 
-    return enriched.sort((a, b) => {
+    const list = Array.from(byIp.values()).map((group) => {
+      group.links.sort((a, b) => {
+        if (a.isFacingBreak !== b.isFacingBreak) return a.isFacingBreak ? -1 : 1;
+        if (a.direction !== b.direction) return a.direction === "downlink" ? -1 : 1;
+        return String(a.peerSite || "").localeCompare(String(b.peerSite || ""));
+      });
+      return group;
+    });
+
+    return list.sort((a, b) => {
       if (a.isFacingBreak !== b.isFacingBreak) return a.isFacingBreak ? -1 : 1;
-      if (a.direction !== b.direction) return a.direction === "downlink" ? -1 : 1;
-      return String(a.peerSite || "").localeCompare(String(b.peerSite || ""));
+      if (a.hasDownlink !== b.hasDownlink) return a.hasDownlink ? -1 : 1;
+      return String(a.ip || "").localeCompare(String(b.ip || ""));
     });
   }, [idus, breakTargetSiteId]);
 
   const uniqueIpCount = useMemo(() => {
-    return new Set(
-      (idus || [])
-        .map((item) => String(item.ip || "").trim())
-        .filter(Boolean)
-    ).size;
-  }, [idus]);
+    return groupedIdus.filter((item) => Boolean(item.ip)).length;
+  }, [groupedIdus]);
 
   if (!open) return null;
 
@@ -127,7 +194,7 @@ function SiteIduPickerModal({
               {siteId || "-"}
             </h2>
             <p className="text-[11px] text-slate-500">
-              {uniqueIpCount} unique IP{uniqueIpCount === 1 ? "" : "s"} • Select Uplink or Downlink IDU to open
+              {uniqueIpCount} unique IDU IP{uniqueIpCount === 1 ? "" : "s"} • Select IDU to Ping or Login
             </p>
           </div>
           <button
@@ -141,19 +208,25 @@ function SiteIduPickerModal({
         </div>
 
         <div className="max-h-[65vh] space-y-2.5 overflow-y-auto p-4">
-          {sortedIdus.length === 0 ? (
+          {groupedIdus.length === 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
               No management IP configured for this site.
             </div>
           ) : (
-            sortedIdus.map((idu, idx) => {
-              const isDownlink = idu.direction === "downlink";
+            groupedIdus.map((idu, idx) => {
               const hasIp = Boolean(String(idu.ip || "").trim());
-              const hasLogin = Boolean(String(idu.loginUrl || idu.ip || "").trim());
+              const canLogin =
+                !idu.isAlu &&
+                Boolean(String(idu.loginUrl || idu.ip || "").trim());
+              const loginTooltip = idu.isAlu
+                ? "ALU uses Java app (web browser login not supported)"
+                : canLogin
+                  ? `Open ${idu.ip} in browser`
+                  : "No login URL configured";
 
               return (
                 <div
-                  key={`${idu.direction}-${idu.ip || "noip"}-${idu.peerSite || idx}-${idx}`}
+                  key={`${idu.ip || "noip"}-${idx}`}
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition ${
                     idu.isFacingBreak
                       ? "border-rose-300 bg-rose-50/80 ring-1 ring-rose-200"
@@ -162,25 +235,9 @@ function SiteIduPickerModal({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
-                          idu.isFacingBreak
-                            ? "border-rose-300 bg-rose-600 text-white"
-                            : isDownlink
-                              ? "border-sky-200 bg-sky-50 text-sky-800"
-                              : "border-slate-300 bg-white text-slate-700"
-                        }`}
-                      >
-                        {isDownlink
-                          ? `↓ Downlink${idu.peerSite ? ` → ${idu.peerSite}` : ""}`
-                          : `↑ Uplink${idu.peerSite ? ` ← ${idu.peerSite}` : ""}`}
+                      <span className="font-mono text-sm font-bold text-slate-900">
+                        {idu.ip || "No IP"}
                       </span>
-
-                      {idu.isFacingBreak && (
-                        <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-white shadow-xs">
-                          ✕ FACING BREAK
-                        </span>
-                      )}
 
                       {idu.vendor && (
                         <span
@@ -191,22 +248,54 @@ function SiteIduPickerModal({
                           {idu.vendor}
                         </span>
                       )}
+
+                      {idu.isFacingBreak && (
+                        <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[9px] font-extrabold tracking-wide text-white shadow-xs">
+                          ✕ FACING BREAK
+                        </span>
+                      )}
+
+                      {idu.links.length > 1 && (
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
+                          {idu.links.length} links shared
+                        </span>
+                      )}
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                      <span className="font-mono text-sm font-bold text-slate-900">
-                        {idu.ip || "No IP"}
-                      </span>
-                      {idu.port && (
-                        <span className="text-[11px] text-slate-500">
-                          Port: <span className="font-medium text-slate-700">{idu.port}</span>
-                        </span>
-                      )}
-                      {idu.linkId && (
-                        <span className="truncate text-[10px] text-slate-400">
-                          {idu.linkId}
-                        </span>
-                      )}
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {idu.links.map((link, linkIdx) => {
+                        const isDownlink = link.direction === "downlink";
+                        return (
+                          <span
+                            key={`${link.direction}-${link.peerSite}-${link.port}-${linkIdx}`}
+                            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              link.isFacingBreak
+                                ? "border-rose-300 bg-rose-600 text-white"
+                                : isDownlink
+                                  ? "border-sky-200 bg-sky-50 text-sky-800"
+                                  : "border-slate-300 bg-white text-slate-700"
+                            }`}
+                            title={link.linkId || undefined}
+                          >
+                            <span>
+                              {isDownlink
+                                ? `↓ Downlink${link.peerSite ? ` → ${link.peerSite}` : ""}`
+                                : `↑ Uplink${link.peerSite ? ` ← ${link.peerSite}` : ""}`}
+                            </span>
+                            {link.port && (
+                              <span
+                                className={`font-normal ${
+                                  link.isFacingBreak
+                                    ? "text-rose-100"
+                                    : "text-slate-500"
+                                }`}
+                              >
+                                • {link.port}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -221,12 +310,18 @@ function SiteIduPickerModal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onLoginIdu?.(idu)}
-                      disabled={!hasLogin}
-                      className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                        idu.isFacingBreak
-                          ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                          : "border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"
+                      onClick={() => {
+                        if (!canLogin) return;
+                        onLoginIdu?.(idu);
+                      }}
+                      disabled={!canLogin}
+                      title={loginTooltip}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                        !canLogin
+                          ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                          : idu.isFacingBreak
+                            ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
+                            : "border border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50"
                       }`}
                     >
                       Login

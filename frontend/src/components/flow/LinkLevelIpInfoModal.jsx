@@ -88,8 +88,9 @@ function LinkLevelIpInfoModal({
   const fePort = data?.site_name_s2_port || "";
   const neSite = data?.site_name_s1 || data?.sitea_id || "";
   const feSite = data?.site_name_s2 || data?.siteb_id || "";
-  const canLoginNe = Boolean(neIp && String(neIp).trim());
-  const canLoginFe = Boolean(feIp && String(feIp).trim());
+  const isAluLink = String(data?.vendor || "").trim().toUpperCase().includes("ALU");
+  const canLoginNe = !isAluLink && Boolean(neIp && String(neIp).trim());
+  const canLoginFe = !isAluLink && Boolean(feIp && String(feIp).trim());
 
   const handleDragStart = (event) => {
     draggingRef.current = true;

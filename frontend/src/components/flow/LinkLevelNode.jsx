@@ -175,16 +175,23 @@ function LinkLevelNode({ data, selected }) {
 
   const isRslMode = data?.viewMode === "rsl";
   const siteIduCount = Number(data?.uniqueIduIpCount || 0);
-  const hasLoginUrl =
-    Boolean(String(data?.loginUrl || data?.login_url || "").trim()) ||
-    siteIduCount > 0;
   const hasMultiIdu = siteIduCount > 1;
+  const isAluSingleIdu =
+    !hasMultiIdu &&
+    (String(data?.vendorKey || "").trim().toUpperCase() === "ALU" ||
+      String(data?.vendor || "").trim().toUpperCase().includes("ALU"));
+  const hasLoginUrl =
+    !isAluSingleIdu &&
+    (Boolean(String(data?.loginUrl || data?.login_url || "").trim()) ||
+      siteIduCount > 0);
   const loginLabel = hasMultiIdu ? `Login (${siteIduCount})` : "Login";
   const loginTitle = hasMultiIdu
-    ? `Choose from ${siteIduCount} IDUs (Uplink / Downlink)`
-    : hasLoginUrl
-      ? "Open NE Web Login"
-      : "No login URL configured";
+    ? `Choose from ${siteIduCount} unique IDU IPs`
+    : isAluSingleIdu
+      ? "ALU uses Java app (web browser login not supported)"
+      : hasLoginUrl
+        ? "Open NE Web Login"
+        : "No login URL configured";
   const hasLinkDetail = Boolean(data?.linkId);
 
   const handleLoginClick = (e) => {

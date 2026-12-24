@@ -114,19 +114,40 @@ function LinkLevelContextMenu({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            onLogin(node);
-            onClose();
-          }}
-          className={actionClass}
-        >
-          <span>3. Login</span>
-          <span className="text-[10px] text-slate-400 transition group-hover:text-sky-600">
-            Open
-          </span>
-        </button>
+        {(() => {
+          const iduCount = Number(node.data?.uniqueIduIpCount || 0);
+          const isAluSingle =
+            iduCount <= 1 &&
+            (String(node.data?.vendorKey || "").trim().toUpperCase() === "ALU" ||
+              String(node.data?.vendor || "").trim().toUpperCase().includes("ALU"));
+
+          return (
+            <button
+              type="button"
+              disabled={isAluSingle}
+              title={
+                isAluSingle
+                  ? "ALU uses Java app (web browser login not supported)"
+                  : undefined
+              }
+              onClick={() => {
+                if (isAluSingle) return;
+                onLogin(node);
+                onClose();
+              }}
+              className={
+                isAluSingle
+                  ? "flex w-full cursor-not-allowed items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-slate-400"
+                  : actionClass
+              }
+            >
+              <span>3. Login{iduCount > 1 ? ` (${iduCount})` : ""}</span>
+              <span className="text-[10px] text-slate-400 transition group-hover:text-sky-600">
+                {isAluSingle ? "Java App" : "Open"}
+              </span>
+            </button>
+          );
+        })()}
 
         <button
           type="button"

@@ -672,11 +672,24 @@ function TracePathResultCard({
                       <div className="mt-2 flex items-center gap-1.5 border-t border-rose-200/80 pt-2">
                         <button
                           type="button"
-                          onClick={() => onLoginBreakDownlink?.(breakDownlinkInfo)}
-                          className="flex-1 truncate rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs transition hover:bg-emerald-700"
-                          title={`Open ${breakDownlinkInfo.siteId} ${breakDownlinkInfo.isDownlinkMatch ? "Downlink" : "IDU"} (${breakDownlinkInfo.ip})`}
+                          disabled={breakDownlinkInfo.isAlu}
+                          onClick={() => {
+                            if (breakDownlinkInfo.isAlu) return;
+                            onLoginBreakDownlink?.(breakDownlinkInfo);
+                          }}
+                          className={`flex-1 truncate rounded-md px-2.5 py-1 text-[10px] font-bold transition ${
+                            breakDownlinkInfo.isAlu
+                              ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                              : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
+                          }`}
+                          title={
+                            breakDownlinkInfo.isAlu
+                              ? `ALU (${breakDownlinkInfo.ip}) uses Java app — web browser login not supported`
+                              : `Open ${breakDownlinkInfo.siteId} ${breakDownlinkInfo.isDownlinkMatch ? "Downlink" : "IDU"} (${breakDownlinkInfo.ip})`
+                          }
                         >
-                          Login {breakDownlinkInfo.siteId}{" "}
+                          {breakDownlinkInfo.isAlu ? "ALU " : "Login "}
+                          {breakDownlinkInfo.siteId}{" "}
                           {breakDownlinkInfo.isDownlinkMatch ? "Downlink " : ""}
                           ({breakDownlinkInfo.ip})
                         </button>
@@ -1193,12 +1206,16 @@ export default function AdminLinkLevelPage() {
       null;
 
     if (chosen) {
+      const chosenIsAlu =
+        String(chosen.vendorKey || "").trim().toUpperCase() === "ALU" ||
+        String(chosen.vendor || "").trim().toUpperCase().includes("ALU");
       return {
         siteId: lastUp.site_id,
         peerSite: firstDown?.site_id || "",
         ip: chosen.ip,
         port: chosen.port || "",
         vendor: chosen.vendor || "",
+        isAlu: chosenIsAlu,
         loginUrl:
           chosen.loginUrl ||
           resolveLoginUrlForIp({ protocol: chosen.protocol }, chosen.ip),
@@ -1208,6 +1225,9 @@ export default function AdminLinkLevelPage() {
 
     const fallbackIp = String(lastUp.ip || "").trim();
     if (!fallbackIp) return null;
+    const fallbackIsAlu =
+      String(lastUpNode?.data?.vendorKey || "").trim().toUpperCase() === "ALU" ||
+      String(lastUpNode?.data?.vendor || "").trim().toUpperCase().includes("ALU");
 
     return {
       siteId: lastUp.site_id,
@@ -1215,6 +1235,7 @@ export default function AdminLinkLevelPage() {
       ip: fallbackIp,
       port: "",
       vendor: lastUpNode?.data?.vendor || "",
+      isAlu: fallbackIsAlu,
       loginUrl: resolveLoginUrlForIp(lastUpNode?.data, fallbackIp),
       isDownlinkMatch: false,
     };
@@ -1259,8 +1280,21 @@ export default function AdminLinkLevelPage() {
         return;
       }
 
+      const isAluSingle =
+        String(raw?.vendorKey || "").trim().toUpperCase() === "ALU" ||
+        String(raw?.vendor || "").trim().toUpperCase().includes("ALU");
+      if (isAluSingle) {
+        return;
+      }
+
       if (siteIdus.length > 0) {
         const single = siteIdus[0];
+        const singleIsAlu =
+          String(single?.vendorKey || "").trim().toUpperCase() === "ALU" ||
+          String(single?.vendor || "").trim().toUpperCase().includes("ALU");
+        if (singleIsAlu) {
+          return;
+        }
         const singleUrl =
           single.loginUrl ||
           resolveLoginUrlForIp({ protocol: single.protocol }, single.ip);
@@ -1519,12 +1553,12 @@ export default function AdminLinkLevelPage() {
     [closeMenu, focusNode, centerNodeInView]
   );
 
-  const handleNodeDoubleClick = useCallback((event, node) => {
-    const loginUrl = resolveLoginUrl(node?.data);
-    if (loginUrl) {
-      window.open(loginUrl, "_blank", "noopener,noreferrer");
-    }
-  }, []);
+  const handleNodeDoubleClick = useCallback(
+    (event, node) => {
+      handleLogin(node);
+    },
+    [handleLogin]
+  );
 
   const handleNodeContextMenu = useCallback((event, node) => {
     event.preventDefault();
