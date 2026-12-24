@@ -6,6 +6,7 @@ function LinkLevelContextMenu({
   node,
   onView,
   onPing,
+  onTracePath,
   onOpenIpInfo,
   onLogin,
   onClose,
@@ -54,7 +55,7 @@ function LinkLevelContextMenu({
 
   return (
     <div
-      className="fixed z-[80] w-[280px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.20)] backdrop-blur-md"
+      className="fixed z-[80] w-[290px] overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-[0_24px_60px_rgba(15,23,42,0.20)] backdrop-blur-md"
       style={{ left: position.x, top: position.y }}
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
@@ -140,6 +141,22 @@ function LinkLevelContextMenu({
             Details
           </span>
         </button>
+
+        {onTracePath && !node.data?.isPop && (
+          <button
+            type="button"
+            onClick={() => {
+              onTracePath(node);
+              onClose();
+            }}
+            className="group flex w-full items-center justify-between rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-left text-sm font-semibold text-rose-700 transition hover:bg-rose-100"
+          >
+            <span>5. Trace Path (Find Break Point)</span>
+            <span className="text-[10px] font-bold text-rose-600">
+              1-Click
+            </span>
+          </button>
+        )}
       </div>
     </div>
   );

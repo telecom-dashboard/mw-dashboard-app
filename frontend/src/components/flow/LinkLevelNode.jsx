@@ -68,6 +68,81 @@ function extractHostFromUrl(url) {
   }
 }
 
+function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
+  if (!status) return null;
+
+  if (status === "checking") {
+    return (
+      <span
+        title="Checking ping..."
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-sky-600 shadow-md"
+      >
+        <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+      </span>
+    );
+  }
+
+  if (status === "break_point") {
+    return (
+      <span
+        title={`BREAK POINT: ${statusLabel || "Unreachable"}`}
+        className="pointer-events-none absolute -right-2.5 -top-3 z-30 inline-flex items-center gap-0.5 rounded-full border-2 border-white bg-rose-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-rose-300"
+      >
+        <span aria-hidden="true">✕</span>
+        <span>BREAK</span>
+      </span>
+    );
+  }
+
+  if (status === "down") {
+    return (
+      <span
+        title={statusLabel || "Unreachable"}
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-[10px] font-extrabold text-white shadow-md"
+      >
+        ✕
+      </span>
+    );
+  }
+
+  if (status === "partial_loss") {
+    return (
+      <span
+        title={statusLabel || "Reachable (Packet Loss)"}
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[10px] font-extrabold text-white shadow-md"
+      >
+        !
+      </span>
+    );
+  }
+
+  if (status === "reachable") {
+    return (
+      <span
+        title={
+          avgMs != null ? `Reachable (${avgMs}ms)` : statusLabel || "Reachable"
+        }
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-extrabold text-white shadow-md"
+      >
+        ✓
+      </span>
+    );
+  }
+
+  if (status === "no_ip") {
+    return (
+      <span
+        title="No Ping IP configured"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-slate-400 text-[9px] font-bold text-white shadow-sm"
+      >
+        ?
+      </span>
+    );
+  }
+
+  return null;
+}
+
 function LinkLevelNode({ data, selected }) {
   const styles = getNodeStyle(data.vendorKey, data.isPop);
 
@@ -90,14 +165,27 @@ function LinkLevelNode({ data, selected }) {
     }
   };
 
+  const handleTraceClick = (e) => {
+    e.stopPropagation();
+    if (data?.onTracePath) {
+      data.onTracePath(data);
+    }
+  };
+
   return (
     <div
       className={[
-        "inline-block min-w-[120px] max-w-[190px] rounded-md border bg-white transition",
+        "relative inline-block min-w-[126px] max-w-[190px] rounded-md border bg-white transition",
         styles.boxClass,
         selected ? "border-red-600 ring-2 ring-red-500" : "",
       ].join(" ")}
     >
+      <TraceStatusCornerBadge
+        status={data.traceStatus}
+        avgMs={data.traceAvgMs}
+        statusLabel={data.traceLabel}
+      />
+
       <Handle
         type="target"
         position={Position.Left}
@@ -105,7 +193,7 @@ function LinkLevelNode({ data, selected }) {
       />
 
       <div
-        className={`border-b px-2 py-1 text-center text-[10px] font-semibold leading-tight ${styles.headerClass}`}
+        className={`rounded-t-[5px] border-b px-2 py-1 text-center text-[10px] font-semibold leading-tight ${styles.headerClass}`}
       >
         <div className="break-words">{data.label}</div>
 
@@ -116,7 +204,9 @@ function LinkLevelNode({ data, selected }) {
         )}
       </div>
 
-      <div className={`px-2 py-1 text-[9px] leading-tight ${styles.bodyClass}`}>
+      <div
+        className={`rounded-b-[5px] px-2 py-1 text-[9px] leading-tight ${styles.bodyClass}`}
+      >
         {!data.isPop ? (
           <>
             <div className="text-center font-medium">
@@ -135,13 +225,21 @@ function LinkLevelNode({ data, selected }) {
               </div>
             </div>
 
-            <div className="mt-1.5 border-t border-slate-100 pt-1.5">
+            <div className="mt-1.5 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1.5">
               <button
                 type="button"
                 onClick={handlePingClick}
-                className="w-full rounded-sm border border-sky-300 bg-sky-50 px-2 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
+                className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
               >
                 Ping
+              </button>
+              <button
+                type="button"
+                onClick={handleTraceClick}
+                title="Trace POP -> Site path to find break point"
+                className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
+              >
+                Trace
               </button>
             </div>
           </>
@@ -177,7 +275,11 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.loginUrl === nextData.loginUrl &&
     previousData.pingIp === nextData.pingIp &&
     previousData.managementIp === nextData.managementIp &&
-    previousData.onPing === nextData.onPing
+    previousData.traceStatus === nextData.traceStatus &&
+    previousData.traceAvgMs === nextData.traceAvgMs &&
+    previousData.traceLabel === nextData.traceLabel &&
+    previousData.onPing === nextData.onPing &&
+    previousData.onTracePath === nextData.onTracePath
   );
 }
 

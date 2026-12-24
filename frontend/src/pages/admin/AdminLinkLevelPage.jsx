@@ -9,6 +9,7 @@ import {
   getLinkLevelView,
   linkLevelQueryKeys,
   pingNodeIp,
+  pingPathNodes,
 } from "../../api/linkLevelApi";
 import { buildLinkLevelFlow } from "../../utils/buildLinkLevelFlow";
 import { useLinkLevelStore } from "../../stores/useLinkLevelStore";
@@ -399,6 +400,194 @@ function buildHighlightedPath(selectedNodeId, nodesById) {
   return { highlightedNodeIds, highlightedEdgeIds };
 }
 
+function buildOrderedPathNodes(targetNodeId, nodesById) {
+  const reversed = [];
+  let currentId = targetNodeId;
+  let guard = 0;
+
+  while (currentId && nodesById.has(currentId) && guard < 100) {
+    const node = nodesById.get(currentId);
+    reversed.push(node);
+    const parentNodeId = node?.data?.parentNodeId;
+    if (!parentNodeId) break;
+    currentId = parentNodeId;
+    guard += 1;
+  }
+
+  return reversed.reverse();
+}
+
+function TracePathResultCard({
+  loading,
+  error,
+  summary,
+  targetLabel,
+  onSelectHop,
+  onRetrace,
+  onClear,
+}) {
+  if (!loading && !error && !summary) return null;
+
+  const results = summary?.results || [];
+  const status = summary?.summary_status;
+  const lastUp = summary?.last_reachable;
+  const firstDown = summary?.first_unreachable;
+
+  return (
+    <div className="absolute left-3 top-3 z-30 w-[330px] max-w-[calc(100vw-280px)] overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-lg backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <div className="min-w-0">
+          <div className="text-[10px] font-bold uppercase tracking-wide text-rose-700">
+            1-Click Path Trace
+          </div>
+          <div className="truncate text-xs font-bold text-slate-900">
+            Target: {targetLabel || "-"}
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          {!loading && (
+            <button
+              type="button"
+              onClick={onRetrace}
+              className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+              title="Run fresh ping bypassing 30s cache"
+            >
+              Re-Trace
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClear}
+            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div className="p-2.5 text-[11px]">
+        {loading ? (
+          <div className="flex items-center gap-2 py-2 text-slate-600">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-sky-200 border-t-sky-600" />
+            <span>Pinging POP → {targetLabel} hops in parallel...</span>
+          </div>
+        ) : error ? (
+          <div className="rounded border border-rose-200 bg-rose-50 px-2.5 py-2 text-rose-700">
+            {error}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {status === "break_detected" && (
+              <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
+                <div className="font-extrabold text-rose-800">
+                  ✕ BREAK POINT DETECTED
+                </div>
+                <div className="mt-0.5 text-[10px] font-semibold">
+                  Last UP: <span className="font-mono">{lastUp?.site_id}</span> ({" "}
+                  {lastUp?.avg_ms != null ? `${lastUp.avg_ms}ms` : "OK"})
+                </div>
+                <div className="text-[10px] font-semibold text-rose-700">
+                  First DOWN: <span className="font-mono">{firstDown?.site_id}</span> ({" "}
+                  {firstDown?.status_label || "Unreachable"})
+                </div>
+              </div>
+            )}
+
+            {status === "all_reachable" && (
+              <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 font-semibold text-emerald-800">
+                ✓ All {summary.pingable_hops} pingable hop(s) are Reachable
+              </div>
+            )}
+
+            {status === "all_unreachable" && (
+              <div className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-rose-900">
+                <div className="font-extrabold text-rose-800">
+                  ✕ FIRST HOP UNREACHABLE
+                </div>
+                <div className="mt-0.5 text-[10px]">
+                  <span className="font-mono font-bold">{firstDown?.site_id}</span> ({" "}
+                  {firstDown?.ip}) — {firstDown?.status_label}
+                </div>
+              </div>
+            )}
+
+            {status === "no_pingable_ips" && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-amber-800">
+                No management IPs found on this path.
+              </div>
+            )}
+
+            <div className="max-h-56 space-y-1 overflow-y-auto pr-0.5">
+              {results.map((hop) => {
+                const badge =
+                  hop.status_code === "no_ip"
+                    ? { cls: "bg-slate-400 text-white", txt: "?" }
+                    : hop.is_break_point
+                      ? { cls: "bg-rose-600 text-white", txt: "✕ BREAK" }
+                      : hop.reachable
+                        ? hop.status_code === "partial_loss"
+                          ? { cls: "bg-amber-500 text-white", txt: "!" }
+                          : { cls: "bg-emerald-600 text-white", txt: "✓" }
+                        : { cls: "bg-rose-600 text-white", txt: "✕" };
+
+                return (
+                  <button
+                    key={hop.node_id}
+                    type="button"
+                    onClick={() => onSelectHop?.(hop.node_id)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left transition ${
+                      hop.is_break_point
+                        ? "border-rose-300 bg-rose-50 hover:bg-rose-100"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={`inline-flex shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${badge.cls}`}
+                      >
+                        {badge.txt}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-mono text-[10px] font-bold text-slate-900">
+                          {hop.site_id}
+                          {hop.is_pop ? " (POP)" : ""}
+                        </div>
+                        <div className="truncate text-[9px] text-slate-500">
+                          {hop.ip || "No IP"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right text-[9px] font-semibold">
+                      {hop.status_code === "no_ip" ? (
+                        <span className="text-slate-400">No IP</span>
+                      ) : hop.reachable ? (
+                        <span className="text-emerald-700">
+                          {hop.avg_ms != null ? `${hop.avg_ms}ms` : "UP"}
+                        </span>
+                      ) : (
+                        <span className="text-rose-700">
+                          {hop.status_label || "DOWN"}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 pt-1 text-[9px] text-slate-400">
+              <span>
+                {summary?.total_hops || 0} hops • {summary?.elapsed_ms || 0}ms
+              </span>
+              {summary?.cached && <span>Cached (30s)</span>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function extractHostFromUrl(url) {
   if (!url) return "";
 
@@ -522,6 +711,12 @@ export default function AdminLinkLevelPage() {
   const [ipInfoData, setIpInfoData] = useState(null);
   const [showSearchCard, setShowSearchCard] = useState(true);
   const [showLegendCard, setShowLegendCard] = useState(true);
+  const [traceLoading, setTraceLoading] = useState(false);
+  const [traceError, setTraceError] = useState("");
+  const [traceSummary, setTraceSummary] = useState(null);
+  const [traceTargetNodeId, setTraceTargetNodeId] = useState(null);
+  const [traceTargetLabel, setTraceTargetLabel] = useState("");
+  const [traceStateByNodeId, setTraceStateByNodeId] = useState({});
   const { data: rows = [], isLoading: loading } = useQuery({
     queryKey: linkLevelQueryKeys.flow,
     queryFn: fetchLinkLevelFlow,
@@ -680,18 +875,115 @@ export default function AdminLinkLevelPage() {
     }
   }, []);
 
+  const handleClearTrace = useCallback(() => {
+    setTraceLoading(false);
+    setTraceError("");
+    setTraceSummary(null);
+    setTraceTargetNodeId(null);
+    setTraceTargetLabel("");
+    setTraceStateByNodeId({});
+  }, []);
+
+  const handleTracePath = useCallback(
+    async (nodeDataOrNode, { forceRefresh = false } = {}) => {
+      let targetNode = null;
+      if (nodeDataOrNode?.id && nodesById.has(nodeDataOrNode.id)) {
+        targetNode = nodesById.get(nodeDataOrNode.id);
+      } else if (nodeDataOrNode) {
+        const raw = nodeDataOrNode?.data ? nodeDataOrNode.data : nodeDataOrNode;
+        targetNode = flow.nodes.find(
+          (n) =>
+            (raw?.linkId && n.data?.linkId === raw.linkId) ||
+            (raw?.siteId && n.data?.siteId === raw.siteId)
+        );
+      }
+
+      if (!targetNode) return;
+
+      focusNode(targetNode.id);
+      const orderedNodes = buildOrderedPathNodes(targetNode.id, nodesById);
+      if (!orderedNodes.length) return;
+
+      const checkingMap = {};
+      orderedNodes.forEach((n) => {
+        checkingMap[n.id] = { status: "checking" };
+      });
+
+      setTraceTargetNodeId(targetNode.id);
+      setTraceTargetLabel(targetNode.data?.label || targetNode.data?.siteId || "");
+      setTraceLoading(true);
+      setTraceError("");
+      setTraceSummary(null);
+      setTraceStateByNodeId(checkingMap);
+
+      const payloadNodes = orderedNodes.map((n) => ({
+        node_id: n.id,
+        site_id: n.data?.siteId || n.data?.label || n.id,
+        ip: getPingIpFromNode(n.data) || null,
+        is_pop: Boolean(n.data?.isPop),
+      }));
+
+      try {
+        const res = await pingPathNodes(payloadNodes, { forceRefresh });
+        const nextState = {};
+        for (const hop of res?.results || []) {
+          let status = "down";
+          if (hop.status_code === "no_ip") {
+            status = "no_ip";
+          } else if (hop.is_break_point) {
+            status = "break_point";
+          } else if (hop.reachable) {
+            status =
+              hop.status_code === "partial_loss" ? "partial_loss" : "reachable";
+          }
+          nextState[hop.node_id] = {
+            status,
+            avgMs: hop.avg_ms,
+            statusLabel: hop.status_label,
+          };
+        }
+        setTraceStateByNodeId(nextState);
+        setTraceSummary(res);
+      } catch (err) {
+        setTraceError(
+          err?.response?.data?.detail ||
+            err?.message ||
+            "Failed to trace path."
+        );
+        setTraceStateByNodeId({});
+      } finally {
+        setTraceLoading(false);
+      }
+    },
+    [flow.nodes, nodesById, focusNode]
+  );
+
   const nodes = useMemo(() => {
-    return flow.nodes.map((node) => ({
-      ...node,
-      selected: node.id === selectedNodeId,
-      data: {
-        ...node.data,
-        isSelected: node.id === selectedNodeId,
-        isPathHighlighted: highlightedNodeIds.has(node.id),
-        onPing: handlePing,
-      },
-    }));
-  }, [flow.nodes, selectedNodeId, highlightedNodeIds, handlePing]);
+    return flow.nodes.map((node) => {
+      const traceInfo = traceStateByNodeId[node.id];
+      return {
+        ...node,
+        selected: node.id === selectedNodeId,
+        data: {
+          ...node.data,
+          isSelected: node.id === selectedNodeId,
+          isPathHighlighted: highlightedNodeIds.has(node.id),
+          traceStatus: traceInfo?.status || null,
+          traceAvgMs: traceInfo?.avgMs ?? null,
+          traceLabel: traceInfo?.statusLabel || null,
+          onPing: handlePing,
+          onTracePath: handleTracePath,
+        },
+      };
+    });
+  }, [
+    flow.nodes,
+    selectedNodeId,
+    highlightedNodeIds,
+    traceStateByNodeId,
+    handlePing,
+    handleTracePath,
+  ]);
 
   const edges = useMemo(() => {
     return flow.edges.map((edge) => ({
@@ -951,6 +1243,25 @@ export default function AdminLinkLevelPage() {
   return (
     <div className="h-[calc(100vh-64px)] w-full overflow-hidden bg-slate-50">
       <div className="relative h-full w-full">
+        <TracePathResultCard
+          loading={traceLoading}
+          error={traceError}
+          summary={traceSummary}
+          targetLabel={traceTargetLabel}
+          onSelectHop={(nodeId) => {
+            focusNode(nodeId);
+            centerNodeInView(nodeId, 180);
+          }}
+          onRetrace={() => {
+            if (traceTargetNodeId && nodesById.has(traceTargetNodeId)) {
+              handleTracePath(nodesById.get(traceTargetNodeId), {
+                forceRefresh: true,
+              });
+            }
+          }}
+          onClear={handleClearTrace}
+        />
+
         <PanelToggles
           showSearchCard={showSearchCard}
           showLegendCard={showLegendCard}
@@ -1022,6 +1333,7 @@ export default function AdminLinkLevelPage() {
             node={menu.node}
             onView={handleView}
             onPing={handlePing}
+            onTracePath={handleTracePath}
             onOpenIpInfo={handleOpenIpInfo}
             onLogin={handleLogin}
             onClose={closeMenu}

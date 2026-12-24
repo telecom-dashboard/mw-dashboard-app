@@ -34,3 +34,11 @@ export const pingNodeIp = async (ip) => {
   });
   return response.data;
 };
+
+export const pingPathNodes = async (nodes, { forceRefresh = false } = {}) => {
+  const response = await api.post("/tools/ping-path", {
+    nodes,
+    force_refresh: forceRefresh,
+  });
+  return response.data;
+};
