@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Background,
@@ -8,6 +8,8 @@ import {
   MiniMap,
   Position,
   ReactFlow,
+  useEdgesState,
+  useNodesState,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -16,32 +18,79 @@ import {
   CheckCircle2,
   GitFork,
   Layers,
+  Move,
   Network,
   Radio,
+  RotateCcw,
   SearchCheck,
   Server,
   ShieldAlert,
   ShieldCheck,
+  Tag,
   X,
 } from "lucide-react";
 
 import { parseLinkEndpoints } from "./ProtectionVisualViews";
 
-function parsePopEndpoints(popToPopStr) {
-  const raw = (popToPopStr || "").trim();
-  if (!raw) return new Set();
-  const cleaned = raw.replace(/\s*(?:<->|<=>|->|=>|to)\s*/gi, "-");
-  const tokens = cleaned
-    .split(/[-_/,]+/)
+function splitTokens(raw) {
+  if (!raw) return [];
+  return String(raw)
+    .replace(/\s*(?:<->|<=>|->|=>|to)\s*/gi, "-")
+    .split(/[-–—_/,]+/)
     .map((t) => t.trim().toUpperCase())
     .filter(Boolean);
-  return new Set(tokens);
+}
+
+function parsePopEndpoints(popToPopStr) {
+  return new Set(splitTokens(popToPopStr));
+}
+
+/**
+ * Orders a route's hops into a continuous node chain [n0, n1, ..., nk],
+ * orienting the first hop toward popToPop's starting POP when possible.
+ */
+function buildOrderedRouteChain(hops, popToPop) {
+  const popOrder = splitTokens(popToPop);
+  const startPop = popOrder[0] || "";
+  const chain = [];
+
+  for (const rec of hops) {
+    const { siteA, siteB } = parseLinkEndpoints(rec);
+    const a = (siteA || "").trim().toUpperCase();
+    const b = (siteB || "").trim().toUpperCase();
+    if (!a || !b || a === b) continue;
+
+    if (chain.length === 0) {
+      if (startPop && b === startPop && a !== startPop) {
+        chain.push(b, a);
+      } else {
+        chain.push(a, b);
+      }
+    } else {
+      const last = chain[chain.length - 1];
+      if (a === last) {
+        chain.push(b);
+      } else if (b === last) {
+        chain.push(a);
+      } else if (chain.length === 2 && a === chain[0]) {
+        chain.reverse();
+        chain.push(b);
+      } else if (chain.length === 2 && b === chain[0]) {
+        chain.reverse();
+        chain.push(a);
+      } else {
+        if (!chain.includes(a)) chain.push(a);
+        if (!chain.includes(b)) chain.push(b);
+      }
+    }
+  }
+  return chain;
 }
 
 function getEdgeStyle(status, routeCount) {
   const s = (status || "").trim().toLowerCase();
   const isShared = routeCount > 1;
-  const strokeWidth = isShared ? 3.2 : 2;
+  const strokeWidth = isShared ? 3.2 : 2.2;
 
   if (s === "working" || !s) {
     return {
@@ -83,7 +132,7 @@ function ProtectionTopoNode({ data, selected }) {
 
   return (
     <div
-      className={`relative min-w-[148px] rounded-xl border-2 px-3 py-2 shadow-sm transition ${
+      className={`relative min-w-[148px] cursor-grab rounded-xl border-2 px-3 py-2 shadow-sm transition active:cursor-grabbing ${
         isMatched
           ? "border-amber-500 bg-amber-50 ring-4 ring-amber-200/70"
           : selected
@@ -161,13 +210,19 @@ const nodeTypes = {
   protectionNode: ProtectionTopoNode,
 };
 
-function buildProtectionTopologyGraph(records, highlightQuery = "") {
-  const qLower = (highlightQuery || "").trim().toLowerCase();
+function buildProtectionTopologyGraph(
+  records,
+  highlightQuery = "",
+  compactLabels = true
+) {
+  const qUpper = (highlightQuery || "").trim().toUpperCase();
+  const qLower = qUpper.toLowerCase();
 
-  // Group records by route (SVLAN + POP to POP Paths) to derive hop order and POP endpoints
+  // 1. Group records by route (SVLAN + POP to POP Paths)
   const routesByKey = new Map();
   for (const rec of records) {
-    const rKey = rec.route_key || `${rec.svlan || ""}::${rec.pop_to_pop_paths || ""}`;
+    const rKey =
+      rec.route_key || `${rec.svlan || ""}::${rec.pop_to_pop_paths || ""}`;
     if (!routesByKey.has(rKey)) {
       routesByKey.set(rKey, {
         routeKey: rKey,
@@ -180,29 +235,33 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
     routesByKey.get(rKey).hops.push(rec);
   }
 
-  // Merge shared nodes and shared MW links across all routes
+  // 2. Build merged nodes, edges, and adjacency list
   const nodeMap = new Map();
   const edgeMap = new Map();
+  const adj = new Map();
 
   const ensureNode = (siteId) => {
     const key = siteId.trim().toUpperCase();
     if (!nodeMap.has(key)) {
       nodeMap.set(key, {
         id: key,
-        label: siteId.trim(),
+        label: siteId.trim().toUpperCase(),
         isPop: false,
         hasIssue: false,
         routesMap: new Map(),
         links: [],
-        colSum: 0,
-        colCount: 0,
-        minCol: Infinity,
       });
+      adj.set(key, new Set());
     }
     return nodeMap.get(key);
   };
 
+  const orderedChains = [];
+
   for (const route of routesByKey.values()) {
+    const chain = buildOrderedRouteChain(route.hops, route.popToPop);
+    orderedChains.push({ route, chain });
+
     const hopTotal = route.hops.length;
     route.hops.forEach((rec, idx) => {
       const { siteA, siteB, linkId } = parseLinkEndpoints(rec);
@@ -215,28 +274,18 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
       const nodeA = ensureNode(aLabel);
       const nodeB = ensureNode(bLabel);
 
-      // Mark POP nodes if present in POP-to-POP header or endpoints of the chain
-      if (route.popTokens.has(nodeA.id) || idx === 0) {
-        if (route.popTokens.size === 0 || route.popTokens.has(nodeA.id) || idx === 0) {
-          if (route.popTokens.has(nodeA.id) || (route.popTokens.size === 0 && idx === 0)) {
-            nodeA.isPop = true;
-          }
-        }
+      if (
+        route.popTokens.has(nodeA.id) ||
+        (route.popTokens.size === 0 && idx === 0)
+      ) {
+        nodeA.isPop = true;
       }
-      if (route.popTokens.has(nodeB.id) || (route.popTokens.size === 0 && idx === hopTotal - 1)) {
+      if (
+        route.popTokens.has(nodeB.id) ||
+        (route.popTokens.size === 0 && idx === hopTotal - 1)
+      ) {
         nodeB.isPop = true;
       }
-
-      // Assign horizontal layer positions along the hop chain
-      const colA = idx;
-      const colB = idx + 1;
-      nodeA.colSum += colA;
-      nodeA.colCount += 1;
-      nodeA.minCol = Math.min(nodeA.minCol, colA);
-
-      nodeB.colSum += colB;
-      nodeB.colCount += 1;
-      nodeB.minCol = Math.min(nodeB.minCol, colB);
 
       const routeInfo = {
         routeKey: route.routeKey,
@@ -252,7 +301,9 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
         nodeB.hasIssue = true;
       }
 
-      // Undirected canonical edge key so shared MW links merge cleanly into one edge
+      adj.get(nodeA.id).add(nodeB.id);
+      adj.get(nodeB.id).add(nodeA.id);
+
       const pairKey = [nodeA.id, nodeB.id].sort().join("::");
       if (!edgeMap.has(pairKey)) {
         edgeMap.set(pairKey, {
@@ -284,64 +335,271 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
         edgeEntry.mwLinkStatus = rec.mw_link_status || edgeEntry.mwLinkStatus;
       }
       if (!edgeEntry.rca && rec.rca) edgeEntry.rca = rec.rca;
-      if (!edgeEntry.mwRemark && rec.mw_remark) edgeEntry.mwRemark = rec.mw_remark;
+      if (!edgeEntry.mwRemark && rec.mw_remark) {
+        edgeEntry.mwRemark = rec.mw_remark;
+      }
 
       nodeA.links.push(linkId);
       nodeB.links.push(linkId);
     });
   }
 
-  // Group nodes into columns for a clean left-to-right POP-to-POP layout
-  const columns = new Map();
-  for (const node of nodeMap.values()) {
-    const col = node.colCount > 0 ? Math.round(node.colSum / node.colCount) : 0;
-    if (!columns.has(col)) columns.set(col, []);
-    columns.get(col).push(node);
+  // 3. Smart Anchor-Centered Auto-Layout
+  // Pick the searched node as anchor (if present), so incoming routes flow from Left -> Anchor
+  // and outgoing routes flow from Anchor -> Right with zero backward loops.
+  let anchorId = null;
+  if (qUpper) {
+    if (nodeMap.has(qUpper)) {
+      anchorId = qUpper;
+    } else {
+      let bestScore = -1;
+      for (const node of nodeMap.values()) {
+        if (node.id.includes(qUpper)) {
+          const score = node.routesMap.size * 10 + (adj.get(node.id)?.size || 0);
+          if (score > bestScore) {
+            bestScore = score;
+            anchorId = node.id;
+          }
+        }
+      }
+    }
   }
 
-  const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
-  const X_GAP = 270;
-  const Y_GAP = 110;
+  const nodeCol = new Map();
+  const nodeLaneHint = new Map();
 
-  const rfNodes = [];
-  sortedCols.forEach((col, colIdx) => {
-    const colNodes = columns.get(col);
-    // Put multi-route shared nodes and POP nodes near the center/top consistently
-    colNodes.sort(
-      (a, b) =>
-        b.routesMap.size - a.routesMap.size ||
-        (b.isPop ? 1 : 0) - (a.isPop ? 1 : 0) ||
-        a.label.localeCompare(b.label)
-    );
-    const totalHeight = (colNodes.length - 1) * Y_GAP;
-    const startY = -totalHeight / 2;
+  if (anchorId) {
+    nodeCol.set(anchorId, 0);
+    nodeLaneHint.set(anchorId, 0);
 
-    colNodes.forEach((node, rowIdx) => {
-      const routes = Array.from(node.routesMap.values());
-      const uniqueLinks = Array.from(new Set(node.links));
-      const isHighlighted =
-        Boolean(qLower) && node.label.toLowerCase().includes(qLower);
+    // Assign relative coordinates along every route passing through anchorId
+    orderedChains.forEach(({ chain }, routeIdx) => {
+      const anchorPos = chain.indexOf(anchorId);
+      if (anchorPos === -1) return;
 
-      rfNodes.push({
-        id: node.id,
-        type: "protectionNode",
-        position: {
-          x: colIdx * X_GAP,
-          y: startY + rowIdx * Y_GAP,
-        },
-        data: {
-          label: node.label,
-          isPop: node.isPop,
-          hasIssue: node.hasIssue,
-          isHighlighted,
-          routes,
-          links: uniqueLinks,
-          linkCount: uniqueLinks.length,
-        },
+      chain.forEach((nid, idx) => {
+        const relCol = idx - anchorPos;
+        if (!nodeCol.has(nid)) {
+          nodeCol.set(nid, relCol);
+        } else if (nid !== anchorId) {
+          // Keep the column further from 0 only if on the same side, avoiding collapsing branches onto 0
+          const existing = nodeCol.get(nid);
+          if (Math.sign(existing) === Math.sign(relCol)) {
+            nodeCol.set(
+              nid,
+              Math.abs(relCol) > Math.abs(existing) ? relCol : existing
+            );
+          }
+        }
+        if (!nodeLaneHint.has(nid)) {
+          nodeLaneHint.set(nid, routeIdx);
+        }
       });
     });
+
+    // Any remaining nodes reachable from anchorId get placed via BFS
+    const queue = Array.from(nodeCol.keys());
+    let head = 0;
+    while (head < queue.length) {
+      const curr = queue[head++];
+      const currCol = nodeCol.get(curr);
+      const stepDir = currCol < 0 ? -1 : 1;
+      for (const nb of adj.get(curr) || []) {
+        if (!nodeCol.has(nb)) {
+          nodeCol.set(nb, currCol + stepDir);
+          nodeLaneHint.set(nb, nodeLaneHint.get(curr) ?? 0);
+          queue.push(nb);
+        }
+      }
+    }
+  }
+
+  // Fallback for unplaced nodes (e.g., no search query or disconnected components):
+  // Place each route chain left-to-right cleanly per connected component.
+  const remainingNodes = Array.from(nodeMap.keys()).filter(
+    (id) => !nodeCol.has(id)
+  );
+  if (remainingNodes.length > 0) {
+    // Seed columns from ordered chains first
+    orderedChains.forEach(({ chain }, routeIdx) => {
+      let anchorCol = null;
+      let anchorIdx = -1;
+      for (let i = 0; i < chain.length; i += 1) {
+        if (nodeCol.has(chain[i])) {
+          anchorCol = nodeCol.get(chain[i]);
+          anchorIdx = i;
+          break;
+        }
+      }
+      if (anchorCol !== null) {
+        chain.forEach((nid, i) => {
+          if (!nodeCol.has(nid)) {
+            nodeCol.set(nid, anchorCol + (i - anchorIdx));
+            nodeLaneHint.set(nid, routeIdx);
+          }
+        });
+      } else {
+        chain.forEach((nid, i) => {
+          if (!nodeCol.has(nid)) {
+            nodeCol.set(nid, i);
+            nodeLaneHint.set(nid, routeIdx);
+          }
+        });
+      }
+    });
+
+    // Final safety fallback for any isolated node
+    for (const id of nodeMap.keys()) {
+      if (!nodeCol.has(id)) {
+        nodeCol.set(id, 0);
+        nodeLaneHint.set(id, 999);
+      }
+    }
+  }
+
+  // 4. Separate connected components cleanly if multiple disconnected components exist
+  const visited = new Set();
+  const components = [];
+  for (const id of nodeMap.keys()) {
+    if (visited.has(id)) continue;
+    const comp = [];
+    const stack = [id];
+    visited.add(id);
+    while (stack.length > 0) {
+      const curr = stack.pop();
+      comp.push(curr);
+      for (const nb of adj.get(curr) || []) {
+        if (!visited.has(nb)) {
+          visited.add(nb);
+          stack.push(nb);
+        }
+      }
+    }
+    components.push(comp);
+  }
+
+  // Sort largest / anchor-containing component first
+  components.sort((a, b) => {
+    const aHasAnchor = anchorId && a.includes(anchorId) ? 1 : 0;
+    const bHasAnchor = anchorId && b.includes(anchorId) ? 1 : 0;
+    if (aHasAnchor !== bHasAnchor) return bHasAnchor - aHasAnchor;
+    return b.length - a.length;
   });
 
+  const X_GAP = compactLabels ? 245 : 315;
+  const Y_GAP = 128;
+  const COMP_GAP = 160;
+
+  const nodePos = new Map();
+  let currentYOffset = 0;
+
+  for (const comp of components) {
+    const colsMap = new Map();
+    for (const nid of comp) {
+      const col = nodeCol.get(nid) ?? 0;
+      if (!colsMap.has(col)) colsMap.set(col, []);
+      colsMap.get(col).push(nid);
+    }
+
+    const sortedCols = Array.from(colsMap.keys()).sort((a, b) => a - b);
+    const minCol = sortedCols[0] ?? 0;
+
+    // Order nodes in each column using neighbor barycenter + route lane hint
+    // to minimize edge crossings
+    const colRowY = new Map();
+    let maxRowsInComp = 1;
+
+    // First pass: sort each column by shared route count & lane hint
+    for (const col of sortedCols) {
+      const colNodes = colsMap.get(col);
+      maxRowsInComp = Math.max(maxRowsInComp, colNodes.length);
+      colNodes.sort((aId, bId) => {
+        const aNode = nodeMap.get(aId);
+        const bNode = nodeMap.get(bId);
+        // Check already-placed neighbor Y average
+        const avgY = (nid) => {
+          let sum = 0;
+          let cnt = 0;
+          for (const nb of adj.get(nid) || []) {
+            if (colRowY.has(nb)) {
+              sum += colRowY.get(nb);
+              cnt += 1;
+            }
+          }
+          return cnt > 0 ? sum / cnt : null;
+        };
+        const ay = avgY(aId);
+        const by = avgY(bId);
+        if (ay !== null && by !== null && Math.abs(ay - by) > 1) {
+          return ay - by;
+        }
+        const laneDiff =
+          (nodeLaneHint.get(aId) ?? 0) - (nodeLaneHint.get(bId) ?? 0);
+        if (laneDiff !== 0) return laneDiff;
+        return (
+          bNode.routesMap.size - aNode.routesMap.size ||
+          aNode.label.localeCompare(bNode.label)
+        );
+      });
+
+      const compCenterY = currentYOffset + ((maxRowsInComp - 1) * Y_GAP) / 2;
+      const colHeight = (colNodes.length - 1) * Y_GAP;
+      const startY = compCenterY - colHeight / 2;
+
+      colNodes.forEach((nid, rowIdx) => {
+        const y = startY + rowIdx * Y_GAP;
+        colRowY.set(nid, y);
+        nodePos.set(nid, {
+          x: (col - minCol) * X_GAP,
+          y,
+        });
+      });
+    }
+
+    // Normalize Y inside this component so nothing overlaps the previous component
+    let minCompY = Infinity;
+    let maxCompY = -Infinity;
+    for (const nid of comp) {
+      const p = nodePos.get(nid);
+      if (p.y < minCompY) minCompY = p.y;
+      if (p.y > maxCompY) maxCompY = p.y;
+    }
+    const shiftY = currentYOffset - minCompY;
+    for (const nid of comp) {
+      const p = nodePos.get(nid);
+      p.y += shiftY;
+    }
+    currentYOffset += maxCompY - minCompY + COMP_GAP;
+  }
+
+  // 5. Build ReactFlow nodes
+  const rfNodes = [];
+  for (const node of nodeMap.values()) {
+    const routes = Array.from(node.routesMap.values());
+    const uniqueLinks = Array.from(new Set(node.links));
+    const isHighlighted =
+      Boolean(qLower) && node.label.toLowerCase().includes(qLower);
+    const pos = nodePos.get(node.id) || { x: 0, y: 0 };
+
+    rfNodes.push({
+      id: node.id,
+      type: "protectionNode",
+      draggable: true,
+      position: pos,
+      data: {
+        label: node.label,
+        isPop: node.isPop,
+        hasIssue: node.hasIssue,
+        isHighlighted,
+        routes,
+        links: uniqueLinks,
+        linkCount: uniqueLinks.length,
+      },
+    });
+  }
+
+  // 6. Build ReactFlow edges oriented strictly Left -> Right (source.x <= target.x)
+  // to eliminate ugly backward U-turn loops.
   const rfEdges = [];
   for (const edge of edgeMap.values()) {
     const routes = Array.from(edge.routesMap.values());
@@ -351,17 +609,32 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
       (edge.linkId.toLowerCase().includes(qLower) ||
         edge.uniqueLinkId.toLowerCase().includes(qLower));
 
+    const srcPos = nodePos.get(edge.source) || { x: 0, y: 0 };
+    const tgtPos = nodePos.get(edge.target) || { x: 0, y: 0 };
+    const shouldSwap = srcPos.x > tgtPos.x;
+    const finalSource = shouldSwap ? edge.target : edge.source;
+    const finalTarget = shouldSwap ? edge.source : edge.target;
+
     const capText = edge.reportCapacity || edge.planCapacity || "";
-    const routeTag = routes.length > 1 ? ` • ×${routes.length} routes` : "";
-    const labelText = `${edge.linkId}${capText ? ` (${capText})` : ""}${routeTag}`;
+    let labelText = "";
+    if (compactLabels) {
+      const parts = [];
+      if (capText) parts.push(`${capText}M`);
+      if (routes.length > 1) parts.push(`×${routes.length}`);
+      if (edge.isIssue) parts.push(edge.mwLinkStatus || "Issue");
+      labelText = parts.join(" • ");
+    } else {
+      const routeTag = routes.length > 1 ? ` • ×${routes.length} routes` : "";
+      labelText = `${edge.linkId}${capText ? ` (${capText})` : ""}${routeTag}`;
+    }
 
     rfEdges.push({
       id: edge.id,
-      source: edge.source,
-      target: edge.target,
+      source: finalSource,
+      target: finalTarget,
       type: "smoothstep",
       animated: styleMeta.animated || isHighlighted,
-      label: labelText,
+      label: labelText || undefined,
       labelStyle: {
         fill: isHighlighted ? "#92400e" : styleMeta.labelColor,
         fontSize: 10,
@@ -372,7 +645,7 @@ function buildProtectionTopologyGraph(records, highlightQuery = "") {
         stroke: isHighlighted ? "#f59e0b" : styleMeta.borderColor,
         strokeWidth: 1,
       },
-      labelBgPadding: [6, 3],
+      labelBgPadding: [5, 2.5],
       labelBgBorderRadius: 6,
       style: {
         stroke: isHighlighted ? "#f59e0b" : styleMeta.stroke,
@@ -409,11 +682,26 @@ export default function ProtectionTopologyView({
   emptyMessage = "No protection topology routes found.",
 }) {
   const [selectedItem, setSelectedItem] = useState(null);
+  const [compactLabels, setCompactLabels] = useState(true);
+  const [resetTick, setResetTick] = useState(0);
 
   const graph = useMemo(
-    () => buildProtectionTopologyGraph(topologyRecords, highlightQuery),
-    [topologyRecords, highlightQuery]
+    () =>
+      buildProtectionTopologyGraph(
+        topologyRecords,
+        highlightQuery,
+        compactLabels
+      ),
+    [topologyRecords, highlightQuery, compactLabels]
   );
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(graph.edges);
+
+  useEffect(() => {
+    setNodes(graph.nodes);
+    setEdges(graph.edges);
+  }, [graph, resetTick, setNodes, setEdges]);
 
   if (!topologyRecords.length) {
     return (
@@ -423,9 +711,11 @@ export default function ProtectionTopologyView({
     );
   }
 
+  const flowKey = `${highlightQuery}|${selectedSvlan}|${compactLabels ? "c" : "f"}|${resetTick}|${graph.nodes.length}`;
+
   return (
     <div className="space-y-4">
-      {/* Topology Toolbar: Route Selector + Legend */}
+      {/* Topology Toolbar: Route Selector + Layout Controls + Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -440,9 +730,7 @@ export default function ProtectionTopologyView({
             }}
             className="max-w-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
           >
-            <option value="">
-              All Matched Routes ({routesList.length})
-            </option>
+            <option value="">All Matched Routes ({routesList.length})</option>
             {routesList.map((r) => (
               <option key={r.route_key} value={r.svlan}>
                 {r.svlan ? `SVLAN ${r.svlan}` : "No SVLAN"} —{" "}
@@ -451,6 +739,30 @@ export default function ProtectionTopologyView({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setCompactLabels((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+              compactLabels
+                ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
+                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+            }`}
+            title="Toggle between compact capacity/route labels and full Link ID labels"
+          >
+            <Tag className="h-3.5 w-3.5" />
+            {compactLabels ? "Compact Labels" : "Full Link Labels"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setResetTick((t) => t + 1)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+            title="Reset any dragged nodes back to Smart Auto-Layout"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset Layout
+          </button>
         </div>
 
         {/* Compact Legend */}
@@ -481,16 +793,20 @@ export default function ProtectionTopologyView({
       {/* Interactive ReactFlow Canvas + Click-to-Inspect Side Panel */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div
-          className={`relative h-[540px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ${
+          className={`relative h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ${
             selectedItem ? "lg:col-span-8" : "lg:col-span-12"
           }`}
         >
           <ReactFlow
-            nodes={graph.nodes}
-            edges={graph.edges}
+            key={flowKey}
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
             nodeTypes={nodeTypes}
+            nodesDraggable
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: 0.18 }}
             minZoom={0.2}
             maxZoom={1.6}
             onNodeClick={(_, node) =>
@@ -517,15 +833,16 @@ export default function ProtectionTopologyView({
           </ReactFlow>
 
           {!selectedItem && (
-            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-slate-200 bg-white/95 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-xs">
-              Click any Node or MW Link to inspect all POP-to-POP routes carried by it
+            <div className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-3.5 py-1 text-[11px] font-medium text-slate-600 shadow-xs">
+              <Move className="h-3.5 w-3.5 text-sky-600" />
+              Drag any node to rearrange • Click any Node or MW Link to inspect routes
             </div>
           )}
         </div>
 
         {/* Impact & Multi-Route Inspector Panel */}
         {selectedItem && (
-          <aside className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-4">
+          <aside className="flex h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-4">
             <div className="flex items-start justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
               <div className="min-w-0">
                 <div className="text-[10px] font-bold uppercase tracking-wide text-sky-700">
