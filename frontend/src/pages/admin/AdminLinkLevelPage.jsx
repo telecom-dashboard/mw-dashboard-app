@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controls, ReactFlow } from "@xyflow/react";
-import { Eye, EyeOff, Loader2, Search } from "lucide-react";
+import { Eye, EyeOff, GitBranch, Loader2, Search, ShieldAlert } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import "@xyflow/react/dist/style.css";
 
@@ -18,9 +18,16 @@ import { useLinkLevelStore } from "../../stores/useLinkLevelStore";
 import LinkLevelNode from "../../components/flow/LinkLevelNode";
 import LinkLevelEdge from "../../components/flow/LinkLevelEdge";
 import LinkLevelContextMenu from "../../components/flow/LinkLevelContextMenu";
+import {
+  fetchTrackerDatabaseStatus,
+  lookupSiteIssues,
+} from "../../api/siteIssueCheckApi";
+import { useAuth } from "../../context/AuthContext";
+
 import LinkLevelIpInfoModal from "../../components/flow/LinkLevelIpInfoModal";
 import LinkLevelViewModal from "../../components/flow/LinkLevelViewModal";
 import SiteIduPickerModal from "../../components/flow/SiteIduPickerModal";
+import SiteIssueResultsPanel from "../../components/siteIssue/SiteIssueResultsPanel";
 
 const nodeTypes = {
   linkLevelNode: LinkLevelNode,
@@ -54,6 +61,12 @@ function TopSearchBar({
   handleClear,
   findError,
   searching,
+  activeTab,
+  onChangeTab,
+  issueSiteId,
+  issueLoading,
+  issueVerdict,
+  issueCount,
   autoTraceOnSearch,
   onToggleAutoTrace,
   viewMode,
@@ -61,24 +74,60 @@ function TopSearchBar({
   showLegendCard,
   onToggleLegend,
 }) {
+  const renderIssueTabBadge = () => {
+    if (issueLoading) {
+      return (
+        <Loader2 className="h-3 w-3 animate-spin text-current opacity-80" />
+      );
+    }
+    if (!issueSiteId || !issueVerdict) return null;
+
+    if (issueVerdict === "ISSUE") {
+      return (
+        <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+          {issueCount}
+        </span>
+      );
+    }
+    if (issueVerdict === "WARNING") {
+      return (
+        <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+          {issueCount}
+        </span>
+      );
+    }
+    if (issueVerdict === "OK") {
+      return (
+        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-extrabold leading-none text-white">
+          ✓
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-slate-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+        0
+      </span>
+    );
+  };
+
   return (
     <div className="z-30 shrink-0 border-b border-slate-200 bg-white px-4 py-2.5 shadow-xs">
-      <form
-        onSubmit={handleSearchSubmit}
-        className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2"
-      >
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, SAW0316)..."
-            className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
-          />
-        </div>
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-2">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex w-full flex-wrap items-center gap-2"
+        >
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, SAW0316)..."
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
+            />
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
           <button
             type="submit"
             disabled={searching}
@@ -92,7 +141,9 @@ function TopSearchBar({
             ) : (
               <>
                 <Search className="h-4 w-4" />
-                {autoTraceOnSearch ? "Search & Trace" : "Search"}
+                {activeTab === "topology" && autoTraceOnSearch
+                  ? "Search & Trace"
+                  : "Search"}
               </>
             )}
           </button>
@@ -106,86 +157,135 @@ function TopSearchBar({
               Clear
             </button>
           )}
+        </form>
 
-          <button
-            type="button"
-            onClick={onToggleAutoTrace}
-            title="Automatically run 1-Click Path Trace when searching a site"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              autoTraceOnSearch
-                ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                autoTraceOnSearch ? "bg-sky-600" : "bg-slate-300"
-              }`}
-            />
-            Auto-Trace
-          </button>
-
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 2-Tab Unified Workspace Switcher */}
           <div
             className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
-            role="group"
-            aria-label="Link Level View Mode"
+            role="tablist"
+            aria-label="Workspace View"
           >
             <button
               type="button"
-              onClick={() => onChangeViewMode("tx")}
-              title="Simple view for Shifting Engineers (Trace Path hero + Ping/Login/Detail)"
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                viewMode === "tx"
-                  ? "bg-sky-600 text-white shadow-xs"
+              role="tab"
+              aria-selected={activeTab === "topology"}
+              onClick={() => onChangeTab("topology")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === "topology"
+                  ? "bg-white text-sky-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              TX Status
+              <GitBranch className="h-3.5 w-3.5" />
+              Topology &amp; Trace
             </button>
             <button
               type="button"
-              onClick={() => onChangeViewMode("rsl")}
-              title="RF / RSL view (Shows RSL, Capacity, TX Power, ATPC)"
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                viewMode === "rsl"
-                  ? "bg-sky-600 text-white shadow-xs"
+              role="tab"
+              aria-selected={activeTab === "issues"}
+              onClick={() => onChangeTab("issues")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === "issues"
+                  ? "bg-white text-sky-700 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              RSL / RF
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Site Issues
+              {issueSiteId && (
+                <span className="hidden font-mono text-[10px] font-bold text-slate-400 sm:inline">
+                  ({issueSiteId})
+                </span>
+              )}
+              {renderIssueTabBadge()}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleLegend}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              showLegendCard
-                ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-            }`}
-            title={showLegendCard ? "Hide Legend window" : "Show Legend window"}
-          >
-            {showLegendCard ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" />
-                Hide Legend
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" />
-                Legend
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+          {/* Topology-specific Controls (only visible on Tab 1) */}
+          {activeTab === "topology" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onToggleAutoTrace}
+                title="Automatically run 1-Click Path Trace when searching a site"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  autoTraceOnSearch
+                    ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    autoTraceOnSearch ? "bg-sky-600" : "bg-slate-300"
+                  }`}
+                />
+                Auto-Trace
+              </button>
 
-      {findError && (
-        <div className="mx-auto mt-2 w-full max-w-7xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
-          {findError}
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
+                role="group"
+                aria-label="Link Level View Mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeViewMode("tx")}
+                  title="Simple view for Shifting Engineers (Trace Path hero + Ping/Login/Detail)"
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    viewMode === "tx"
+                      ? "bg-sky-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  TX Status
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeViewMode("rsl")}
+                  title="RF / RSL view (Shows RSL, Capacity, TX Power, ATPC)"
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    viewMode === "rsl"
+                      ? "bg-sky-600 text-white shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  RSL / RF
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onToggleLegend}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  showLegendCard
+                    ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+                title={showLegendCard ? "Hide Legend window" : "Show Legend window"}
+              >
+                {showLegendCard ? (
+                  <>
+                    <EyeOff className="h-3.5 w-3.5" />
+                    Hide Legend
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    Legend
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
-      )}
+
+        {findError && activeTab === "topology" && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
+            {findError}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -871,6 +971,11 @@ function getPingIpFromNode(raw) {
 }
 
 export default function AdminLinkLevelPage() {
+  const { user } = useAuth();
+  const isAdmin =
+    typeof user?.role === "string" && user.role.trim().toLowerCase() === "admin";
+  const basePath = isAdmin ? "/admin" : "/client";
+
   const flowRef = useRef(null);
   const didRestoreRef = useRef(false);
   const suppressViewportPersistRef = useRef(false);
@@ -930,6 +1035,8 @@ export default function AdminLinkLevelPage() {
     idus: [],
     breakTargetSiteId: "",
   });
+  const [activeTab, setActiveTab] = useState("topology");
+  const [issueSiteId, setIssueSiteId] = useState("");
   const [viewMode, setViewMode] = useState("tx");
   const [autoTraceOnSearch, setAutoTraceOnSearch] = useState(true);
   const [showLegendCard, setShowLegendCard] = useState(false);
@@ -943,6 +1050,49 @@ export default function AdminLinkLevelPage() {
     queryKey: linkLevelQueryKeys.flow,
     queryFn: fetchLinkLevelFlow,
   });
+
+  const {
+    data: trackerDbStatus,
+    isFetching: trackerDbStatusFetching,
+    refetch: refetchTrackerDbStatus,
+  } = useQuery({
+    queryKey: ["site-issue-check", "status"],
+    queryFn: fetchTrackerDatabaseStatus,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const {
+    data: siteIssueResult,
+    isFetching: siteIssueLoading,
+    error: siteIssueQueryError,
+  } = useQuery({
+    queryKey: ["site-issue-check", "lookup", issueSiteId],
+    queryFn: () => lookupSiteIssues(issueSiteId),
+    enabled: Boolean(issueSiteId && issueSiteId.trim().length >= 2),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const siteIssueErrorText = useMemo(() => {
+    if (!siteIssueQueryError) return "";
+    const detail = siteIssueQueryError?.response?.data?.detail;
+    return typeof detail === "string"
+      ? detail
+      : siteIssueQueryError?.message || "Failed to look up Site ID.";
+  }, [siteIssueQueryError]);
+
+  const totalIssueCount = useMemo(() => {
+    const s = siteIssueResult?.summary;
+    if (!s) return 0;
+    return (
+      Number(s.issue_tracker_active || 0) +
+      Number(s.rsl_tracker_active || 0) +
+      Number(s.high_utilization_active || 0) +
+      Number(s.weekly_utilization_over_70 || 0) +
+      Number(s.protection_tracker_active || 0)
+    );
+  }, [siteIssueResult]);
 
   const hasStoredViewport = useMemo(() => {
     return Boolean(
@@ -1132,6 +1282,15 @@ export default function AdminLinkLevelPage() {
       }
 
       if (!targetNode) return;
+
+      const tracedSiteId = String(
+        targetNode.data?.siteId || targetNode.data?.label || ""
+      )
+        .trim()
+        .toUpperCase();
+      if (tracedSiteId.length >= 2) {
+        setIssueSiteId(tracedSiteId);
+      }
 
       focusNode(targetNode.id);
       const orderedNodes = buildOrderedPathNodes(targetNode.id, nodesById);
@@ -1606,9 +1765,25 @@ export default function AdminLinkLevelPage() {
           ? nodesById.get(partialEdgeMatch.focusNodeId)
           : null);
 
+      const rawCleanedSite = searchInput.trim().toUpperCase();
+
       if (!foundNode) {
-        setFindError("Site ID or link connection not found on current topology.");
+        if (rawCleanedSite.length >= 2) {
+          setIssueSiteId(rawCleanedSite);
+        }
+        setFindError(
+          "Site ID or link connection not found on current topology. You can still check the Site Issues tab."
+        );
         return;
+      }
+
+      const resolvedSiteId = String(
+        foundNode.data?.siteId || foundNode.data?.label || rawCleanedSite
+      )
+        .trim()
+        .toUpperCase();
+      if (resolvedSiteId.length >= 2) {
+        setIssueSiteId(resolvedSiteId);
       }
 
       focusNode(foundNode.id);
@@ -1642,12 +1817,19 @@ export default function AdminLinkLevelPage() {
   const handleClear = useCallback(() => {
     setFindError("");
     setSearchInput("");
+    setIssueSiteId("");
   }, [setSearchInput]);
 
   const handleNodeClick = useCallback(
     (event, node) => {
       closeMenu();
       setFindError("");
+      const clickedSiteId = String(node?.data?.siteId || node?.data?.label || "")
+        .trim()
+        .toUpperCase();
+      if (clickedSiteId.length >= 2) {
+        setIssueSiteId(clickedSiteId);
+      }
       focusNode(node.id);
       centerNodeInView(node.id, 160);
     },
@@ -1722,6 +1904,12 @@ export default function AdminLinkLevelPage() {
         handleClear={handleClear}
         findError={findError}
         searching={searching}
+        activeTab={activeTab}
+        onChangeTab={setActiveTab}
+        issueSiteId={issueSiteId}
+        issueLoading={siteIssueLoading}
+        issueVerdict={siteIssueResult?.verdict || ""}
+        issueCount={totalIssueCount}
         autoTraceOnSearch={autoTraceOnSearch}
         onToggleAutoTrace={() => setAutoTraceOnSearch((prev) => !prev)}
         viewMode={viewMode}
@@ -1730,7 +1918,30 @@ export default function AdminLinkLevelPage() {
         onToggleLegend={() => setShowLegendCard((prev) => !prev)}
       />
 
-      <div className="relative min-h-0 flex-1 w-full">
+      {activeTab === "issues" && (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
+          <SiteIssueResultsPanel
+            siteQuery={issueSiteId}
+            result={siteIssueResult || null}
+            loading={siteIssueLoading}
+            error={siteIssueErrorText}
+            dbStatus={trackerDbStatus || null}
+            loadingStatus={trackerDbStatusFetching}
+            onRefreshStatus={() => refetchTrackerDbStatus()}
+            onBackToTopology={() => setActiveTab("topology")}
+            basePath={basePath}
+            isAdmin={isAdmin}
+          />
+        </div>
+      )}
+
+      <div
+        className={
+          activeTab === "topology"
+            ? "relative min-h-0 flex-1 w-full"
+            : "hidden"
+        }
+      >
         <TracePathResultCard
           loading={traceLoading}
           error={traceError}
