@@ -20,6 +20,7 @@ import LinkLevelEdge from "../../components/flow/LinkLevelEdge";
 import LinkLevelContextMenu from "../../components/flow/LinkLevelContextMenu";
 import LinkLevelIpInfoModal from "../../components/flow/LinkLevelIpInfoModal";
 import LinkLevelViewModal from "../../components/flow/LinkLevelViewModal";
+import SiteIduPickerModal from "../../components/flow/SiteIduPickerModal";
 
 const nodeTypes = {
   linkLevelNode: LinkLevelNode,
@@ -472,6 +473,9 @@ function TracePathResultCard({
   error,
   summary,
   targetLabel,
+  breakDownlinkInfo,
+  onLoginBreakDownlink,
+  onPingBreakDownlink,
   onSelectHop,
   onRetrace,
   onClear,
@@ -664,6 +668,28 @@ function TracePathResultCard({
                       First DOWN: <span className="font-mono">{firstDown?.site_id}</span> ({" "}
                       {firstDown?.status_label || "Unreachable"})
                     </div>
+                    {breakDownlinkInfo?.ip && (
+                      <div className="mt-2 flex items-center gap-1.5 border-t border-rose-200/80 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => onLoginBreakDownlink?.(breakDownlinkInfo)}
+                          className="flex-1 truncate rounded-md bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                          title={`Open ${breakDownlinkInfo.siteId} ${breakDownlinkInfo.isDownlinkMatch ? "Downlink" : "IDU"} (${breakDownlinkInfo.ip})`}
+                        >
+                          Login {breakDownlinkInfo.siteId}{" "}
+                          {breakDownlinkInfo.isDownlinkMatch ? "Downlink " : ""}
+                          ({breakDownlinkInfo.ip})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onPingBreakDownlink?.(breakDownlinkInfo)}
+                          className="shrink-0 rounded-md border border-sky-300 bg-white px-2 py-1 text-[10px] font-semibold text-sky-700 transition hover:bg-sky-50"
+                          title={`Ping ${breakDownlinkInfo.ip}`}
+                        >
+                          Ping
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -885,6 +911,12 @@ export default function AdminLinkLevelPage() {
   const [ipInfoLoading, setIpInfoLoading] = useState(false);
   const [ipInfoError, setIpInfoError] = useState("");
   const [ipInfoData, setIpInfoData] = useState(null);
+  const [iduPickerState, setIduPickerState] = useState({
+    open: false,
+    siteId: "",
+    idus: [],
+    breakTargetSiteId: "",
+  });
   const [viewMode, setViewMode] = useState("tx");
   const [autoTraceOnSearch, setAutoTraceOnSearch] = useState(true);
   const [showLegendCard, setShowLegendCard] = useState(false);
@@ -1135,12 +1167,114 @@ export default function AdminLinkLevelPage() {
     [flow.nodes, nodesById, focusNode]
   );
 
-  const handleLogin = useCallback((nodeOrData) => {
-    const raw = nodeOrData?.data ? nodeOrData.data : nodeOrData;
-    const loginUrl = resolveLoginUrl(raw);
-    if (!loginUrl) return;
-    window.open(loginUrl, "_blank", "noopener,noreferrer");
+  const activeBreakDownlinkInfo = useMemo(() => {
+    if (traceSummary?.summary_status !== "break_detected") return null;
+    const lastUp = traceSummary?.last_reachable;
+    const firstDown = traceSummary?.first_unreachable;
+    if (!lastUp?.node_id) return null;
+
+    const lastUpNode = nodesById.get(lastUp.node_id);
+    const idus = Array.isArray(lastUpNode?.data?.siteIdus)
+      ? lastUpNode.data.siteIdus
+      : [];
+    const targetPeer = String(firstDown?.site_id || "").trim().toUpperCase();
+
+    const exactDownlink = idus.find(
+      (idu) =>
+        idu.direction === "downlink" &&
+        String(idu.peerSite || "").trim().toUpperCase() === targetPeer &&
+        String(idu.ip || "").trim()
+    );
+    const chosen =
+      exactDownlink ||
+      idus.find(
+        (idu) => idu.direction === "downlink" && String(idu.ip || "").trim()
+      ) ||
+      null;
+
+    if (chosen) {
+      return {
+        siteId: lastUp.site_id,
+        peerSite: firstDown?.site_id || "",
+        ip: chosen.ip,
+        port: chosen.port || "",
+        vendor: chosen.vendor || "",
+        loginUrl:
+          chosen.loginUrl ||
+          resolveLoginUrlForIp({ protocol: chosen.protocol }, chosen.ip),
+        isDownlinkMatch: Boolean(exactDownlink),
+      };
+    }
+
+    const fallbackIp = String(lastUp.ip || "").trim();
+    if (!fallbackIp) return null;
+
+    return {
+      siteId: lastUp.site_id,
+      peerSite: firstDown?.site_id || "",
+      ip: fallbackIp,
+      port: "",
+      vendor: lastUpNode?.data?.vendor || "",
+      loginUrl: resolveLoginUrlForIp(lastUpNode?.data, fallbackIp),
+      isDownlinkMatch: false,
+    };
+  }, [traceSummary, nodesById]);
+
+  const openDirectLogin = useCallback((url) => {
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
   }, []);
+
+  const handleLogin = useCallback(
+    (nodeOrData) => {
+      const raw = nodeOrData?.data ? nodeOrData.data : nodeOrData;
+      const siteIdus = Array.isArray(raw?.siteIdus) ? raw.siteIdus : [];
+      const uniqueIps = [
+        ...new Set(
+          siteIdus.map((item) => String(item?.ip || "").trim()).filter(Boolean)
+        ),
+      ];
+
+      if (uniqueIps.length > 1) {
+        const currentSiteKey = String(raw?.siteId || raw?.label || "")
+          .trim()
+          .toUpperCase();
+        const breakParentKey = String(
+          traceSummary?.summary_status === "break_detected"
+            ? traceSummary?.last_reachable?.site_id || ""
+            : ""
+        )
+          .trim()
+          .toUpperCase();
+
+        setIduPickerState({
+          open: true,
+          siteId: raw?.siteId || raw?.label || "",
+          idus: siteIdus,
+          breakTargetSiteId:
+            currentSiteKey && currentSiteKey === breakParentKey
+              ? traceSummary?.first_unreachable?.site_id || ""
+              : "",
+        });
+        return;
+      }
+
+      if (siteIdus.length > 0) {
+        const single = siteIdus[0];
+        const singleUrl =
+          single.loginUrl ||
+          resolveLoginUrlForIp({ protocol: single.protocol }, single.ip);
+        if (singleUrl) {
+          openDirectLogin(singleUrl);
+          return;
+        }
+      }
+
+      const loginUrl = resolveLoginUrl(raw);
+      openDirectLogin(loginUrl);
+    },
+    [traceSummary, openDirectLogin]
+  );
 
   const handleView = useCallback(async (nodeOrData) => {
     const raw = nodeOrData?.data ? nodeOrData.data : nodeOrData;
@@ -1467,6 +1601,18 @@ export default function AdminLinkLevelPage() {
           error={traceError}
           summary={traceSummary}
           targetLabel={traceTargetLabel}
+          breakDownlinkInfo={activeBreakDownlinkInfo}
+          onLoginBreakDownlink={(info) => {
+            openDirectLogin(info?.loginUrl);
+          }}
+          onPingBreakDownlink={(info) => {
+            handlePing({
+              pingIp: info?.ip || "",
+              relatedSite: info?.siteId
+                ? `${info.siteId}${info.peerSite ? ` → ${info.peerSite}` : ""}`
+                : "",
+            });
+          }}
           onSelectHop={(nodeId) => {
             focusNode(nodeId);
             centerNodeInView(nodeId, 180);
@@ -1584,6 +1730,37 @@ export default function AdminLinkLevelPage() {
           open={!!viewData}
           data={viewData}
           onClose={clearViewData}
+        />
+
+        <SiteIduPickerModal
+          open={iduPickerState.open}
+          siteId={iduPickerState.siteId}
+          idus={iduPickerState.idus}
+          breakTargetSiteId={iduPickerState.breakTargetSiteId}
+          onClose={() =>
+            setIduPickerState({
+              open: false,
+              siteId: "",
+              idus: [],
+              breakTargetSiteId: "",
+            })
+          }
+          onPingIdu={(idu) =>
+            handlePing({
+              pingIp: idu?.ip || "",
+              relatedSite: `${iduPickerState.siteId} (${
+                idu?.direction === "downlink"
+                  ? `Downlink → ${idu?.peerSite || ""}`
+                  : `Uplink ← ${idu?.peerSite || ""}`
+              })`,
+            })
+          }
+          onLoginIdu={(idu) => {
+            const url =
+              idu?.loginUrl ||
+              resolveLoginUrlForIp({ protocol: idu?.protocol }, idu?.ip);
+            openDirectLogin(url);
+          }}
         />
 
         <PingResultModal

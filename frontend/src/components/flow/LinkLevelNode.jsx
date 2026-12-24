@@ -174,7 +174,17 @@ function LinkLevelNode({ data, selected }) {
   };
 
   const isRslMode = data?.viewMode === "rsl";
-  const hasLoginUrl = Boolean(String(data?.loginUrl || data?.login_url || "").trim());
+  const siteIduCount = Number(data?.uniqueIduIpCount || 0);
+  const hasLoginUrl =
+    Boolean(String(data?.loginUrl || data?.login_url || "").trim()) ||
+    siteIduCount > 0;
+  const hasMultiIdu = siteIduCount > 1;
+  const loginLabel = hasMultiIdu ? `Login (${siteIduCount})` : "Login";
+  const loginTitle = hasMultiIdu
+    ? `Choose from ${siteIduCount} IDUs (Uplink / Downlink)`
+    : hasLoginUrl
+      ? "Open NE Web Login"
+      : "No login URL configured";
   const hasLinkDetail = Boolean(data?.linkId);
 
   const handleLoginClick = (e) => {
@@ -280,14 +290,16 @@ function LinkLevelNode({ data, selected }) {
                   type="button"
                   onClick={handleLoginClick}
                   disabled={!hasLoginUrl}
-                  title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+                  title={loginTitle}
                   className={`py-1 text-[8px] font-semibold transition ${
                     hasLoginUrl
-                      ? "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                      ? hasMultiIdu
+                        ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100"
+                        : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
                       : "cursor-not-allowed text-slate-300"
                   }`}
                 >
-                  Login
+                  {loginLabel}
                 </button>
               </div>
             </>
@@ -317,14 +329,16 @@ function LinkLevelNode({ data, selected }) {
                   type="button"
                   onClick={handleLoginClick}
                   disabled={!hasLoginUrl}
-                  title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+                  title={loginTitle}
                   className={`py-1 text-[8px] font-medium transition ${
                     hasLoginUrl
-                      ? "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                      ? hasMultiIdu
+                        ? "bg-emerald-50/70 font-semibold text-emerald-800 hover:bg-emerald-100"
+                        : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
                       : "cursor-not-allowed text-slate-300"
                   }`}
                 >
-                  Login
+                  {loginLabel}
                 </button>
                 <button
                   type="button"
@@ -374,6 +388,8 @@ function areNodePropsEqual(previousProps, nextProps) {
     previousData.isSelected === nextData.isSelected &&
     previousData.isPathHighlighted === nextData.isPathHighlighted &&
     previousData.loginUrl === nextData.loginUrl &&
+    previousData.uniqueIduIpCount === nextData.uniqueIduIpCount &&
+    previousData.siteIdus === nextData.siteIdus &&
     previousData.pingIp === nextData.pingIp &&
     previousData.managementIp === nextData.managementIp &&
     previousData.traceStatus === nextData.traceStatus &&

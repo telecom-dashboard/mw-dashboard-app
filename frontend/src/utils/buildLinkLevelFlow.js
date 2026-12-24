@@ -62,6 +62,101 @@ function makeNodeId(siteId, linkId = "NO_LINK") {
   return `node-${normalizeId(siteId)}-${normalizeId(linkId)}`;
 }
 
+function buildIduLoginUrl(ip, protocol) {
+  const cleanIp = String(ip || "").trim();
+  if (!cleanIp) return "";
+  if (/^https?:\/\//i.test(cleanIp)) return cleanIp;
+  const proto = String(protocol || "").trim().toLowerCase();
+  const scheme = proto.includes("https") ? "https" : "http";
+  return `${scheme}://${cleanIp}`;
+}
+
+function pickSideInfoForSite(row, targetSiteKey) {
+  if (!row) return { ip: "", port: "", peerSite: "" };
+  const target = normalizeId(targetSiteKey);
+  const s1 = normalizeId(row.site_name_s1);
+  const s2 = normalizeId(row.site_name_s2);
+  const sa = normalizeId(row.sitea_id);
+  const sb = normalizeId(row.siteb_id);
+
+  const s1Info = {
+    ip: String(row.site_name_s1_ip || "").trim(),
+    port: String(row.site_name_s1_port || "").trim(),
+    peerSite: s2 || sb || "",
+  };
+  const s2Info = {
+    ip: String(row.site_name_s2_ip || "").trim(),
+    port: String(row.site_name_s2_port || "").trim(),
+    peerSite: s1 || sa || "",
+  };
+
+  if (s1 && s1 === target) return s1Info;
+  if (s2 && s2 === target) return s2Info;
+  if (sa && sa === target) return s1Info;
+  if (sb && sb === target) return s2Info;
+
+  return s1Info.ip ? s1Info : s2Info;
+}
+
+function buildSiteIdus(siteKey, incomingRecord, childRecords = []) {
+  const list = [];
+  const seen = new Set();
+
+  const pushUnique = (entry) => {
+    const cleanIp = String(entry.ip || "").trim();
+    const cleanLogin = String(entry.loginUrl || "").trim();
+    if (!cleanIp && !cleanLogin) return;
+    const key = `${entry.direction}|${cleanIp}|${normalizeId(entry.peerSite)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push({ ...entry, ip: cleanIp, loginUrl: cleanLogin });
+  };
+
+  if (incomingRecord) {
+    const side = pickSideInfoForSite(incomingRecord, siteKey);
+    const fallbackIp = String(
+      incomingRecord.management_ip || incomingRecord.ping_ip || ""
+    ).trim();
+    const ip = side.ip || fallbackIp;
+    const loginUrl =
+      buildIduLoginUrl(ip, incomingRecord.protocol) ||
+      String(incomingRecord.login_url || "").trim();
+    pushUnique({
+      direction: "uplink",
+      peerSite: incomingRecord.parent_key || side.peerSite || "",
+      ip,
+      port: side.port || "",
+      vendor: incomingRecord.vendor || "",
+      vendorKey: incomingRecord.vendorKey || "DEFAULT",
+      protocol: incomingRecord.protocol || "",
+      linkId: incomingRecord.link_id || "",
+      status: incomingRecord.status || "",
+      loginUrl,
+    });
+  }
+
+  for (const childRecord of childRecords) {
+    if (!childRecord) continue;
+    const side = pickSideInfoForSite(childRecord, siteKey);
+    if (!side.ip) continue;
+    pushUnique({
+      direction: "downlink",
+      peerSite: childRecord.site_id || "",
+      ip: side.ip,
+      port: side.port || "",
+      vendor: childRecord.vendor || "",
+      vendorKey: childRecord.vendorKey || "DEFAULT",
+      protocol: childRecord.protocol || "",
+      linkId: childRecord.link_id || "",
+      status: childRecord.status || "",
+      loginUrl: buildIduLoginUrl(side.ip, childRecord.protocol),
+    });
+  }
+
+  const uniqueIpCount = new Set(list.map((item) => item.ip).filter(Boolean)).size;
+  return { siteIdus: list, uniqueIduIpCount: uniqueIpCount };
+}
+
 function buildBranchGraph(groupRows, popSite) {
   const popKey = normalizeId(popSite);
   const recordBySite = new Map();
@@ -160,6 +255,19 @@ function buildBranchGraph(groupRows, popSite) {
   for (const [siteKey, record] of recordBySite.entries()) {
     const ownChildren = childrenMap.get(siteKey) || [];
     record.children = ownChildren.filter((childKey) => childKey !== siteKey);
+  }
+
+  for (const [siteKey, record] of recordBySite.entries()) {
+    const childRecords = (record.children || [])
+      .map((childKey) => recordBySite.get(childKey))
+      .filter(Boolean);
+    const { siteIdus, uniqueIduIpCount } = buildSiteIdus(
+      siteKey,
+      record,
+      childRecords
+    );
+    record.siteIdus = siteIdus;
+    record.uniqueIduIpCount = uniqueIduIpCount;
   }
 
   return {
@@ -336,6 +444,8 @@ function buildNodeData(record) {
     managementIp: record.management_ip,
     pingIp: record.ping_ip,
     loginUrl: record.login_url,
+    siteIdus: record.siteIdus || [],
+    uniqueIduIpCount: record.uniqueIduIpCount || 0,
     siteNameS1: record.site_name_s1,
     siteNameS2: record.site_name_s2,
     txPowerS1:
@@ -398,6 +508,12 @@ export function buildLinkLevelFlow(rows = []) {
         ? (Math.min(...childCenters) + Math.max(...childCenters)) / 2
         : currentBaseY;
 
+    const popChildRecords = graph.firstLevelChildren
+      .map((childKey) => graph.recordBySite.get(childKey))
+      .filter(Boolean);
+    const { siteIdus: popSiteIdus, uniqueIduIpCount: popUniqueIduIpCount } =
+      buildSiteIdus(popSite, null, popChildRecords);
+
     nodes.push({
       id: popNodeId,
       type: "linkLevelNode",
@@ -411,6 +527,8 @@ export function buildLinkLevelFlow(rows = []) {
         vendorKey: "POP",
         parentNodeId: null,
         depthLevel: 0,
+        siteIdus: popSiteIdus,
+        uniqueIduIpCount: popUniqueIduIpCount,
       },
     });
 
