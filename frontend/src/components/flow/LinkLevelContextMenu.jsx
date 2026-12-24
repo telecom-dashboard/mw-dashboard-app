@@ -163,7 +163,7 @@ function LinkLevelContextMenu({
           </span>
         </button>
 
-        {onTracePath && !node.data?.isPop && (
+        {onTracePath && (
           <button
             type="button"
             onClick={() => {

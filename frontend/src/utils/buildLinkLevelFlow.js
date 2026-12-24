@@ -514,6 +514,17 @@ export function buildLinkLevelFlow(rows = []) {
     const { siteIdus: popSiteIdus, uniqueIduIpCount: popUniqueIduIpCount } =
       buildSiteIdus(popSite, null, popChildRecords);
 
+    const firstPopIdu = popSiteIdus[0] || null;
+    const uniquePopVendors = [
+      ...new Set(
+        popSiteIdus
+          .map((item) => String(item?.vendor || "").trim())
+          .filter(Boolean)
+      ),
+    ];
+    const singlePopVendor =
+      uniquePopVendors.length === 1 ? uniquePopVendors[0] : "";
+
     nodes.push({
       id: popNodeId,
       type: "linkLevelNode",
@@ -522,9 +533,15 @@ export function buildLinkLevelFlow(rows = []) {
       data: {
         label: popSite,
         siteId: popSite,
+        linkId: firstPopIdu?.linkId || "",
         isPop: true,
         popSite,
+        vendor: singlePopVendor,
         vendorKey: "POP",
+        protocol: firstPopIdu?.protocol || "",
+        managementIp: firstPopIdu?.ip || "",
+        pingIp: firstPopIdu?.ip || "",
+        loginUrl: firstPopIdu?.loginUrl || "",
         parentNodeId: null,
         depthLevel: 0,
         siteIdus: popSiteIdus,

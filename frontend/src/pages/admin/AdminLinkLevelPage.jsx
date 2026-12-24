@@ -1056,6 +1056,17 @@ export default function AdminLinkLevelPage() {
 
   const handlePing = useCallback(async (nodeDataOrNode) => {
     const raw = nodeDataOrNode?.data ? nodeDataOrNode.data : nodeDataOrNode;
+
+    if (raw?.isPop && Number(raw?.uniqueIduIpCount || 0) > 1 && Array.isArray(raw?.siteIdus)) {
+      setIduPickerState({
+        open: true,
+        siteId: raw?.siteId || raw?.label || "",
+        idus: raw.siteIdus,
+        breakTargetSiteId: "",
+      });
+      return;
+    }
+
     const ip = getPingIpFromNode(raw);
     const relatedSiteId =
       raw?.relatedSite ||
@@ -1138,31 +1149,121 @@ export default function AdminLinkLevelPage() {
       setTraceSummary(null);
       setTraceStateByNodeId(checkingMap);
 
-      const payloadNodes = orderedNodes.map((n) => ({
-        node_id: n.id,
-        site_id: n.data?.siteId || n.data?.label || n.id,
-        ip: getPingIpFromNode(n.data) || null,
-        is_pop: Boolean(n.data?.isPop),
-      }));
+      let payloadNodes = [];
+
+      if (targetNode.data?.isPop) {
+        const popIdus = Array.isArray(targetNode.data?.siteIdus)
+          ? targetNode.data.siteIdus
+          : [];
+        const groupedByIp = new Map();
+        popIdus.forEach((idu) => {
+          const cleanIp = String(idu?.ip || "").trim();
+          if (!cleanIp) return;
+          if (!groupedByIp.has(cleanIp)) {
+            groupedByIp.set(cleanIp, { ip: cleanIp, peers: [] });
+          }
+          const peer = String(idu?.peerSite || "").trim();
+          if (peer && !groupedByIp.get(cleanIp).peers.includes(peer)) {
+            groupedByIp.get(cleanIp).peers.push(peer);
+          }
+        });
+
+        const popSiteLabel = targetNode.data?.siteId || targetNode.data?.label || targetNode.id;
+        if (groupedByIp.size > 0) {
+          payloadNodes = Array.from(groupedByIp.values()).map((entry) => ({
+            node_id: `${targetNode.id}::${entry.ip}`,
+            site_id:
+              entry.peers.length > 0
+                ? `${popSiteLabel} → ${entry.peers.join(", ")}`
+                : popSiteLabel,
+            ip: entry.ip,
+            is_pop: true,
+          }));
+        } else {
+          payloadNodes = [
+            {
+              node_id: targetNode.id,
+              site_id: popSiteLabel,
+              ip: getPingIpFromNode(targetNode.data) || null,
+              is_pop: true,
+            },
+          ];
+        }
+      } else {
+        payloadNodes = orderedNodes.map((n, idx) => {
+          let resolvedIp = getPingIpFromNode(n.data) || null;
+          if (n.data?.isPop && idx + 1 < orderedNodes.length) {
+            const nextSiteId = String(
+              orderedNodes[idx + 1]?.data?.siteId ||
+                orderedNodes[idx + 1]?.data?.label ||
+                ""
+            )
+              .trim()
+              .toUpperCase();
+            const popIdus = Array.isArray(n.data?.siteIdus) ? n.data.siteIdus : [];
+            const facingFirstHop = popIdus.find(
+              (idu) =>
+                idu.direction === "downlink" &&
+                String(idu.peerSite || "").trim().toUpperCase() === nextSiteId &&
+                String(idu.ip || "").trim()
+            );
+            if (facingFirstHop?.ip) {
+              resolvedIp = facingFirstHop.ip;
+            }
+          }
+          return {
+            node_id: n.id,
+            site_id: n.data?.siteId || n.data?.label || n.id,
+            ip: resolvedIp,
+            is_pop: Boolean(n.data?.isPop),
+          };
+        });
+      }
 
       try {
         const res = await pingPathNodes(payloadNodes, { forceRefresh });
         const nextState = {};
-        for (const hop of res?.results || []) {
-          let status = "down";
-          if (hop.status_code === "no_ip") {
-            status = "no_ip";
-          } else if (hop.is_break_point) {
-            status = "break_point";
-          } else if (hop.reachable) {
-            status =
-              hop.status_code === "partial_loss" ? "partial_loss" : "reachable";
+        if (targetNode.data?.isPop) {
+          const results = res?.results || [];
+          const pingable = results.filter((h) => h.status_code !== "no_ip");
+          if (pingable.length === 0) {
+            nextState[targetNode.id] = { status: "no_ip", avgMs: null, statusLabel: "No IP" };
+          } else {
+            const anyDown = pingable.some((h) => !h.reachable);
+            const anyPartial = pingable.some((h) => h.status_code === "partial_loss");
+            const reachableMs = pingable
+              .map((h) => h.avg_ms)
+              .filter((v) => v != null);
+            const bestMs = reachableMs.length ? Math.min(...reachableMs) : null;
+            nextState[targetNode.id] = {
+              status: anyDown
+                ? "down"
+                : anyPartial
+                  ? "partial_loss"
+                  : "reachable",
+              avgMs: bestMs,
+              statusLabel: anyDown
+                ? `${pingable.filter((h) => !h.reachable).length}/${pingable.length} IDU Unreachable`
+                : `All ${pingable.length} IDU Reachable`,
+            };
           }
-          nextState[hop.node_id] = {
-            status,
-            avgMs: hop.avg_ms,
-            statusLabel: hop.status_label,
-          };
+        } else {
+          for (const hop of res?.results || []) {
+            let status = "down";
+            if (hop.status_code === "no_ip") {
+              status = "no_ip";
+            } else if (hop.is_break_point) {
+              status = "break_point";
+            } else if (hop.reachable) {
+              status =
+                hop.status_code === "partial_loss" ? "partial_loss" : "reachable";
+            }
+            nextState[hop.node_id] = {
+              status,
+              avgMs: hop.avg_ms,
+              statusLabel: hop.status_label,
+            };
+          }
         }
         setTraceStateByNodeId(nextState);
         setTraceSummary(res);
@@ -1513,7 +1614,7 @@ export default function AdminLinkLevelPage() {
       focusNode(foundNode.id);
       centerNodeInView(foundNode.id, 180);
 
-      if (autoTraceOnSearch && !foundNode.data?.isPop) {
+      if (autoTraceOnSearch) {
         handleTracePath(foundNode);
       }
     } finally {
@@ -1648,8 +1749,9 @@ export default function AdminLinkLevelPage() {
             });
           }}
           onSelectHop={(nodeId) => {
-            focusNode(nodeId);
-            centerNodeInView(nodeId, 180);
+            const realNodeId = String(nodeId || "").split("::")[0];
+            focusNode(realNodeId);
+            centerNodeInView(realNodeId, 180);
           }}
           onRetrace={() => {
             if (traceTargetNodeId && nodesById.has(traceTargetNodeId)) {

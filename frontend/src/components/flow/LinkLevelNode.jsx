@@ -235,19 +235,40 @@ function LinkLevelNode({ data, selected }) {
       >
         <div className="break-words">{data.label}</div>
 
-        {data.vendor && !data.isPop && (
+        {data.isPop ? (
           <div className="mt-0.5 text-center text-[8px] font-medium opacity-90">
-            {data.vendor}
+            POP
           </div>
+        ) : (
+          data.vendor && (
+            <div className="mt-0.5 text-center text-[8px] font-medium opacity-90">
+              {data.vendor}
+            </div>
+          )
         )}
       </div>
 
       <div
         className={`rounded-b-[5px] text-[9px] leading-tight ${styles.bodyClass}`}
       >
-        {!data.isPop ? (
-          isRslMode ? (
-            <>
+        {isRslMode ? (
+          <>
+            {data.isPop ? (
+              <div className="px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2 text-[8.5px]">
+                  <span className="font-medium text-slate-400">IDUs</span>
+                  <span className="font-semibold text-slate-800">
+                    {siteIduCount || 0} IP{siteIduCount === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1 text-[8px]">
+                  <span className="font-medium text-slate-400">Links</span>
+                  <span className="font-semibold text-slate-800">
+                    {Array.isArray(data.siteIdus) ? data.siteIdus.length : 0}
+                  </span>
+                </div>
+              </div>
+            ) : (
               <div className="px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2 text-[8.5px]">
                   <span className="font-medium text-slate-400">Cap</span>
@@ -270,101 +291,111 @@ function LinkLevelNode({ data, selected }) {
                   </div>
                 </div>
               </div>
+            )}
 
-              <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/70">
-                <button
-                  type="button"
-                  onClick={handleDetailClick}
-                  disabled={!hasLinkDetail}
-                  title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
-                  className={`py-1 text-[8px] font-semibold transition ${
-                    hasLinkDetail
-                      ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
-                      : "cursor-not-allowed text-slate-300"
-                  }`}
-                >
-                  Detail
-                </button>
-                <button
-                  type="button"
-                  onClick={handleTraceClick}
-                  title="Trace POP -> Site path to find break point"
-                  className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
-                >
-                  Trace
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLoginClick}
-                  disabled={!hasLoginUrl}
-                  title={loginTitle}
-                  className={`py-1 text-[8px] font-semibold transition ${
-                    hasLoginUrl
-                      ? hasMultiIdu
-                        ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100"
-                        : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-                      : "cursor-not-allowed text-slate-300"
-                  }`}
-                >
-                  {loginLabel}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="px-1.5 pb-1 pt-1.5">
-                <button
-                  type="button"
-                  onClick={handleTraceClick}
-                  title="Trace POP -> Site path to find break point"
-                  className="w-full rounded bg-sky-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-sky-700"
-                >
-                  Trace Path
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/60">
-                <button
-                  type="button"
-                  onClick={handlePingClick}
-                  title="Ping this node IP"
-                  className="py-1 text-[8px] font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
-                >
-                  Ping
-                </button>
-                <button
-                  type="button"
-                  onClick={handleLoginClick}
-                  disabled={!hasLoginUrl}
-                  title={loginTitle}
-                  className={`py-1 text-[8px] font-medium transition ${
-                    hasLoginUrl
-                      ? hasMultiIdu
-                        ? "bg-emerald-50/70 font-semibold text-emerald-800 hover:bg-emerald-100"
-                        : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-                      : "cursor-not-allowed text-slate-300"
-                  }`}
-                >
-                  {loginLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDetailClick}
-                  disabled={!hasLinkDetail}
-                  title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
-                  className={`py-1 text-[8px] font-medium transition ${
-                    hasLinkDetail
-                      ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
-                      : "cursor-not-allowed text-slate-300"
-                  }`}
-                >
-                  Detail
-                </button>
-              </div>
-            </>
-          )
+            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={handleDetailClick}
+                disabled={!hasLinkDetail}
+                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                className={`py-1 text-[8px] font-semibold transition ${
+                  hasLinkDetail
+                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                    : "cursor-not-allowed text-slate-300"
+                }`}
+              >
+                Detail
+              </button>
+              <button
+                type="button"
+                onClick={handleTraceClick}
+                title={
+                  data.isPop
+                    ? "Trace all POP IDU IPs"
+                    : "Trace POP -> Site path to find break point"
+                }
+                className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
+              >
+                Trace
+              </button>
+              <button
+                type="button"
+                onClick={handleLoginClick}
+                disabled={!hasLoginUrl}
+                title={loginTitle}
+                className={`py-1 text-[8px] font-semibold transition ${
+                  hasLoginUrl
+                    ? hasMultiIdu
+                      ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100"
+                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                    : "cursor-not-allowed text-slate-300"
+                }`}
+              >
+                {loginLabel}
+              </button>
+            </div>
+          </>
         ) : (
-          <div className="px-2 py-1 text-center">{data.capacityText || ""}</div>
+          <>
+            <div className="px-1.5 pb-1 pt-1.5">
+              <button
+                type="button"
+                onClick={handleTraceClick}
+                title={
+                  data.isPop
+                    ? "Trace all POP IDU IPs"
+                    : "Trace POP -> Site path to find break point"
+                }
+                className="w-full rounded bg-sky-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-sky-700"
+              >
+                Trace Path
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/60">
+              <button
+                type="button"
+                onClick={handlePingClick}
+                title={
+                  data.isPop && hasMultiIdu
+                    ? `Choose from ${siteIduCount} POP IDU IPs to ping`
+                    : "Ping this node IP"
+                }
+                className="py-1 text-[8px] font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
+              >
+                Ping
+              </button>
+              <button
+                type="button"
+                onClick={handleLoginClick}
+                disabled={!hasLoginUrl}
+                title={loginTitle}
+                className={`py-1 text-[8px] font-medium transition ${
+                  hasLoginUrl
+                    ? hasMultiIdu
+                      ? "bg-emerald-50/70 font-semibold text-emerald-800 hover:bg-emerald-100"
+                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                    : "cursor-not-allowed text-slate-300"
+                }`}
+              >
+                {loginLabel}
+              </button>
+              <button
+                type="button"
+                onClick={handleDetailClick}
+                disabled={!hasLinkDetail}
+                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                className={`py-1 text-[8px] font-medium transition ${
+                  hasLinkDetail
+                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                    : "cursor-not-allowed text-slate-300"
+                }`}
+              >
+                Detail
+              </button>
+            </div>
+          </>
         )}
       </div>
 
