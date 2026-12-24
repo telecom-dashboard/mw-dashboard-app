@@ -394,9 +394,8 @@ def check_protection_links(
     q: str | None = Query(default=None, max_length=120),
     status_filter: str = Query(
         default="all",
-        pattern="^(all|issue|working|mw_down|isis_down)$",
+        pattern="^(all|issue|working|mw_down)$",
     ),
-    vendor: str | None = Query(default=None, max_length=100),
     svlan: str | None = Query(default=None, max_length=100),
     limit: int = Query(default=500, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
@@ -404,174 +403,172 @@ def check_protection_links(
     current_user: User = Depends(require_client_or_admin),
 ):
     """
-    Dedicated Protection Links Check endpoint:
-    Lets Admin and Client engineers check in 1 click whether a Link ID or Site ID
-    is on a MW Protection Path, with KPI summary, vendor breakdown, SVLAN hop counts,
-    and default ordering by Link ID (active issues first).
+    Dedicated Protection Links & POP-to-POP Topology endpoint:
+    - Answers in 1 click whether a Link ID or Site ID is on a protection path.
+    - Computes multi-route awareness (which POP-to-POP routes share each MW link/node).
+    - Returns complete route hops (`topology_records`) for POP-to-POP visual topology.
     """
     del current_user
 
-    base_q = db.query(MwProtectionTrackerRecord)
+    all_rows = (
+        db.query(MwProtectionTrackerRecord)
+        .order_by(MwProtectionTrackerRecord.id.asc())
+        .all()
+    )
+
+    def _canonical_link_key(rec: MwProtectionTrackerRecord) -> str:
+        raw = (rec.mw_link_ab or rec.unique_link_id or "").strip()
+        return raw.upper()
+
+    def _route_key(rec: MwProtectionTrackerRecord) -> str:
+        sv = (rec.svlan or "").strip()
+        pop = (rec.pop_to_pop_paths or "").strip()
+        return f"{sv}::{pop}"
+
+    def _is_mw_issue(rec: MwProtectionTrackerRecord) -> bool:
+        s = (rec.mw_link_status or "").strip().lower()
+        return bool(s and s != "working")
+
+    # Build global multi-route index across ALL protection records
+    link_routes_map: dict[str, list[dict]] = {}
+    link_route_seen: dict[str, set[str]] = {}
+    routes_summary_map: dict[str, dict] = {}
+    records_by_route: dict[str, list[MwProtectionTrackerRecord]] = {}
+
+    for rec in all_rows:
+        r_key = _route_key(rec)
+        sv_clean = (rec.svlan or "").strip()
+        pop_clean = (rec.pop_to_pop_paths or "").strip()
+        is_issue = _is_mw_issue(rec)
+
+        records_by_route.setdefault(r_key, []).append(rec)
+
+        if r_key not in routes_summary_map:
+            routes_summary_map[r_key] = {
+                "route_key": r_key,
+                "svlan": sv_clean,
+                "pop_to_pop_paths": pop_clean,
+                "hop_count": 0,
+                "issue_count": 0,
+                "min_capacity": rec.min_capacity_on_mw_paths or "-",
+            }
+        routes_summary_map[r_key]["hop_count"] += 1
+        if is_issue:
+            routes_summary_map[r_key]["issue_count"] += 1
+        if (
+            routes_summary_map[r_key]["min_capacity"] == "-"
+            and rec.min_capacity_on_mw_paths
+        ):
+            routes_summary_map[r_key]["min_capacity"] = rec.min_capacity_on_mw_paths
+
+        l_key = _canonical_link_key(rec)
+        if l_key:
+            seen = link_route_seen.setdefault(l_key, set())
+            if r_key not in seen:
+                seen.add(r_key)
+                link_routes_map.setdefault(l_key, []).append(
+                    {
+                        "route_key": r_key,
+                        "svlan": sv_clean,
+                        "pop_to_pop_paths": pop_clean,
+                    }
+                )
+
+    routes_list = sorted(
+        routes_summary_map.values(),
+        key=lambda item: (
+            -item["issue_count"],
+            item["svlan"] or "ZZZ",
+            item["pop_to_pop_paths"] or "",
+        ),
+    )
+
+    # Filter matching records for search query `q`
     query_clean = q.strip() if q and q.strip() else ""
-
     if query_clean:
-        normalized = query_clean.upper()
-        token_like = f"% {normalized} %"
-        raw_like = f"%{query_clean}%"
-        base_q = base_q.filter(
-            or_(
-                MwProtectionTrackerRecord.searchable_sites.ilike(token_like),
-                MwProtectionTrackerRecord.svlan.ilike(raw_like),
-                MwProtectionTrackerRecord.pop_to_pop_paths.ilike(raw_like),
-                MwProtectionTrackerRecord.point_to_point_peering.ilike(raw_like),
-                MwProtectionTrackerRecord.mw_link_ab.ilike(raw_like),
-                MwProtectionTrackerRecord.unique_link_id.ilike(raw_like),
-                MwProtectionTrackerRecord.mw_vendor.ilike(raw_like),
-                MwProtectionTrackerRecord.mw_link_status.ilike(raw_like),
-                MwProtectionTrackerRecord.isis_protocol_status.ilike(raw_like),
-                MwProtectionTrackerRecord.owner.ilike(raw_like),
-                MwProtectionTrackerRecord.rca.ilike(raw_like),
-                MwProtectionTrackerRecord.mw_remark.ilike(raw_like),
-                MwProtectionTrackerRecord.ip_mw_remark.ilike(raw_like),
+        q_lower = query_clean.lower()
+        q_upper = query_clean.upper()
+        token_needle = f" {q_upper} "
+
+        def _matches_query(rec: MwProtectionTrackerRecord) -> bool:
+            if rec.searchable_sites and token_needle in rec.searchable_sites.upper():
+                return True
+            fields = (
+                rec.svlan,
+                rec.pop_to_pop_paths,
+                rec.point_to_point_peering,
+                rec.mw_link_ab,
+                rec.unique_link_id,
+                rec.mw_vendor,
+                rec.mw_link_status,
+                rec.owner,
+                rec.rca,
+                rec.mw_remark,
+                rec.ip_mw_remark,
             )
-        )
+            return any(f and q_lower in f.lower() for f in fields)
 
-    mw_status_lower = func.lower(
-        func.coalesce(func.trim(MwProtectionTrackerRecord.mw_link_status), "")
-    )
-    isis_status_lower = func.lower(
-        func.coalesce(func.trim(MwProtectionTrackerRecord.isis_protocol_status), "")
-    )
+        matched_rows = [r for r in all_rows if _matches_query(r)]
+    else:
+        matched_rows = list(all_rows)
 
-    mw_down_cond = or_(
-        mw_status_lower.like("%down%"),
-        mw_status_lower.like("%partial%"),
-        and_(mw_status_lower != "", mw_status_lower != "working"),
-    )
-    isis_down_cond = isis_status_lower.like("%down%")
-
-    total_links = base_q.count()
-    active_issues = base_q.filter(
-        MwProtectionTrackerRecord.is_active_issue.is_(True)
-    ).count()
-    working_links = max(0, total_links - active_issues)
-    mw_down_or_partial = base_q.filter(mw_down_cond).count()
-    isis_down = base_q.filter(isis_down_cond).count()
-    total_svlans = (
-        base_q.with_entities(
-            func.count(
-                func.distinct(
-                    func.nullif(func.trim(MwProtectionTrackerRecord.svlan), "")
-                )
-            )
-        ).scalar()
-        or 0
-    )
-
-    svlan_count_rows = (
-        db.query(
-            func.trim(MwProtectionTrackerRecord.svlan).label("svlan"),
-            func.count(MwProtectionTrackerRecord.id).label("hops"),
-        )
-        .filter(
-            MwProtectionTrackerRecord.svlan.isnot(None),
-            func.trim(MwProtectionTrackerRecord.svlan) != "",
-        )
-        .group_by(func.trim(MwProtectionTrackerRecord.svlan))
-        .all()
-    )
-    svlan_hop_counts = {
-        row.svlan: int(row.hops or 0) for row in svlan_count_rows if row.svlan
-    }
-
-    vendor_expr = func.coalesce(
-        func.nullif(func.trim(MwProtectionTrackerRecord.mw_vendor), ""),
-        "Unknown",
-    )
-    vendor_rows = (
-        base_q.with_entities(
-            vendor_expr.label("vendor"),
-            func.count(MwProtectionTrackerRecord.id).label("total_links"),
-            func.sum(
-                case(
-                    (MwProtectionTrackerRecord.is_active_issue.is_(True), 1),
-                    else_=0,
-                )
-            ).label("active_issues"),
-        )
-        .group_by(vendor_expr)
-        .all()
-    )
-    vendor_breakdown = [
-        {
-            "vendor": row.vendor,
-            "total_links": int(row.total_links or 0),
-            "active_issues": int(row.active_issues or 0),
-            "working_links": max(
-                0, int(row.total_links or 0) - int(row.active_issues or 0)
-            ),
-        }
-        for row in vendor_rows
-    ]
-    vendor_breakdown.sort(
-        key=lambda item: (-item["active_issues"], -item["total_links"], item["vendor"])
-    )
-
-    vendor_clean = vendor.strip() if vendor and vendor.strip() else ""
     svlan_clean = svlan.strip() if svlan and svlan.strip() else ""
-
-    filtered_q = base_q
-    if vendor_clean:
-        if vendor_clean.lower() == "unknown":
-            filtered_q = filtered_q.filter(
-                or_(
-                    MwProtectionTrackerRecord.mw_vendor.is_(None),
-                    func.trim(MwProtectionTrackerRecord.mw_vendor) == "",
-                )
-            )
-        else:
-            filtered_q = filtered_q.filter(
-                func.lower(func.trim(MwProtectionTrackerRecord.mw_vendor))
-                == vendor_clean.lower()
-            )
-
     if svlan_clean:
-        filtered_q = filtered_q.filter(
-            func.lower(func.trim(MwProtectionTrackerRecord.svlan))
-            == svlan_clean.lower()
-        )
+        sv_lower = svlan_clean.lower()
+        matched_rows = [
+            r for r in matched_rows if (r.svlan or "").strip().lower() == sv_lower
+        ]
 
-    if status_filter == "issue":
-        filtered_q = filtered_q.filter(
-            MwProtectionTrackerRecord.is_active_issue.is_(True)
-        )
+    total_links = len(matched_rows)
+    active_issues = sum(1 for r in matched_rows if _is_mw_issue(r))
+    working_links = max(0, total_links - active_issues)
+    matched_route_keys = {_route_key(r) for r in matched_rows}
+    total_routes = len(matched_route_keys)
+
+    matched_link_keys = {
+        _canonical_link_key(r) for r in matched_rows if _canonical_link_key(r)
+    }
+    shared_links_count = sum(
+        1 for lk in matched_link_keys if len(link_routes_map.get(lk, [])) > 1
+    )
+
+    # Apply status filter for list/table view
+    if status_filter in {"issue", "mw_down"}:
+        filtered_rows = [r for r in matched_rows if _is_mw_issue(r)]
     elif status_filter == "working":
-        filtered_q = filtered_q.filter(
-            MwProtectionTrackerRecord.is_active_issue.is_(False)
-        )
-    elif status_filter == "mw_down":
-        filtered_q = filtered_q.filter(mw_down_cond)
-    elif status_filter == "isis_down":
-        filtered_q = filtered_q.filter(isis_down_cond)
+        filtered_rows = [r for r in matched_rows if not _is_mw_issue(r)]
+    else:
+        filtered_rows = matched_rows
 
-    filtered_total = filtered_q.count()
-    link_sort_key = func.lower(
-        func.coalesce(
-            func.nullif(func.trim(MwProtectionTrackerRecord.mw_link_ab), ""),
-            func.nullif(func.trim(MwProtectionTrackerRecord.unique_link_id), ""),
-            "",
+    filtered_rows.sort(
+        key=lambda r: (
+            0 if _is_mw_issue(r) else 1,
+            _canonical_link_key(r),
+            r.id,
         )
     )
-    rows = (
-        filtered_q.order_by(
-            desc(MwProtectionTrackerRecord.is_active_issue),
-            link_sort_key.asc(),
-            MwProtectionTrackerRecord.id.asc(),
-        )
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
+    filtered_total = len(filtered_rows)
+    paged_rows = filtered_rows[offset : offset + limit]
+
+    # Build topology_records: complete POP-to-POP chains for all matched routes
+    # so searching a single Site ID or Link ID displays the FULL POP-to-POP routes passing through it.
+    if query_clean or svlan_clean or status_filter != "all":
+        topo_route_keys = {_route_key(r) for r in filtered_rows}
+        topology_rows: list[MwProtectionTrackerRecord] = []
+        for rk in sorted(topo_route_keys):
+            topology_rows.extend(records_by_route.get(rk, []))
+    else:
+        topology_rows = all_rows[:300]
+
+    def _serialize_enriched(rec: MwProtectionTrackerRecord) -> dict:
+        item = _serialize_protection(rec)
+        l_key = _canonical_link_key(rec)
+        routes_for_link = link_routes_map.get(l_key, [])
+        item["is_mw_issue"] = _is_mw_issue(rec)
+        item["route_key"] = _route_key(rec)
+        item["routes_on_link"] = routes_for_link
+        item["route_count_on_link"] = len(routes_for_link)
+        return item
 
     verdict = None
     if query_clean:
@@ -585,21 +582,19 @@ def check_protection_links(
     return {
         "query": query_clean,
         "status_filter": status_filter,
-        "vendor": vendor_clean,
         "svlan": svlan_clean,
         "verdict": verdict,
         "summary": {
             "total_links": total_links,
-            "total_svlans": int(total_svlans),
+            "total_routes": total_routes,
             "active_issues": active_issues,
             "working_links": working_links,
-            "mw_down_or_partial": mw_down_or_partial,
-            "isis_down": isis_down,
+            "shared_links_count": shared_links_count,
             "filtered_total": filtered_total,
         },
-        "vendor_breakdown": vendor_breakdown,
-        "svlan_hop_counts": svlan_hop_counts,
-        "records": [_serialize_protection(r) for r in rows],
+        "routes_list": routes_list,
+        "records": [_serialize_enriched(r) for r in paged_rows],
+        "topology_records": [_serialize_enriched(r) for r in topology_rows],
     }
 
 

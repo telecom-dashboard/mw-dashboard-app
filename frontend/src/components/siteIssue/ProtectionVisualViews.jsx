@@ -1,10 +1,9 @@
 import { Link } from "react-router-dom";
 import {
-  AlertTriangle,
   ArrowRight,
-  CheckCircle2,
   GitFork,
   Layers,
+  Network,
   Radio,
   SearchCheck,
   ShieldAlert,
@@ -46,13 +45,6 @@ function getMwStatusMeta(status) {
   };
 }
 
-function getIsisBadgeClass(status) {
-  const s = (status || "").trim().toLowerCase();
-  if (s === "up") return "bg-emerald-100 text-emerald-800 border-emerald-200";
-  if (s.includes("down")) return "bg-rose-100 text-rose-800 border-rose-200";
-  return "bg-slate-100 text-slate-700 border-slate-200";
-}
-
 export function parseLinkEndpoints(record) {
   const raw = (record?.mw_link_ab || record?.unique_link_id || "").trim();
   if (!raw) return { siteA: "Site A", siteB: "Site B", linkId: "-" };
@@ -85,10 +77,9 @@ function matchesHighlight(text, query) {
 
 export function ProtectionLinkVisualList({
   records = [],
-  svlanHopCounts = {},
   basePath = "/client",
   highlightQuery = "",
-  onSelectSvlan,
+  onViewInTopology,
   emptyMessage = "No matching protection links found.",
 }) {
   if (!records.length) {
@@ -104,9 +95,11 @@ export function ProtectionLinkVisualList({
       {records.map((rec) => {
         const { siteA, siteB, linkId } = parseLinkEndpoints(rec);
         const mwMeta = getMwStatusMeta(rec.mw_link_status);
-        const isIssue = !!rec.is_active_issue;
+        const isIssue = Boolean(rec.is_mw_issue);
         const svlanKey = (rec.svlan || "").trim();
-        const totalHops = svlanKey ? svlanHopCounts[svlanKey] || 1 : 0;
+        const routesOnLink = rec.routes_on_link || [];
+        const routeCount = rec.route_count_on_link || routesOnLink.length || 1;
+        const isMultiRoute = routeCount > 1;
         const hasRemarks = Boolean(rec.rca || rec.mw_remark || rec.ip_mw_remark);
 
         const siteAHighlight = matchesHighlight(siteA, highlightQuery);
@@ -118,10 +111,12 @@ export function ProtectionLinkVisualList({
             className={`overflow-hidden rounded-2xl border bg-white shadow-xs transition hover:shadow-md ${
               isIssue
                 ? "border-rose-300 ring-1 ring-rose-100"
-                : "border-slate-200 hover:border-sky-300"
+                : isMultiRoute
+                  ? "border-indigo-200 hover:border-indigo-400"
+                  : "border-slate-200 hover:border-sky-300"
             }`}
           >
-            {/* Card Header: Link ID + Status Badges */}
+            {/* Card Header: Link ID + Multi-Route + MW Link Status */}
             <div
               className={`flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3 ${
                 isIssue
@@ -139,9 +134,10 @@ export function ProtectionLinkVisualList({
                   <h3 className="truncate font-mono text-sm font-bold text-slate-900">
                     {linkId}
                   </h3>
-                  {rec.unique_link_id && rec.unique_link_id !== linkId && (
-                    <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 ring-1 ring-slate-200">
-                      {rec.unique_link_id}
+                  {isMultiRoute && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <Layers className="h-3 w-3" />
+                      Carries {routeCount} Routes
                     </span>
                   )}
                 </div>
@@ -149,7 +145,6 @@ export function ProtectionLinkVisualList({
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
                   {svlanKey && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-sky-100/80 px-2 py-0.5 font-semibold text-sky-900">
-                      <Layers className="h-3 w-3" />
                       SVLAN {svlanKey}
                     </span>
                   )}
@@ -162,22 +157,13 @@ export function ProtectionLinkVisualList({
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${mwMeta.badge}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${mwMeta.dot}`} />
-                  MW: {mwMeta.label}
+                  {mwMeta.label}
                 </span>
-                {rec.isis_protocol_status && (
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getIsisBadgeClass(
-                      rec.isis_protocol_status
-                    )}`}
-                  >
-                    ISIS: {rec.isis_protocol_status}
-                  </span>
-                )}
               </div>
             </div>
 
@@ -253,6 +239,34 @@ export function ProtectionLinkVisualList({
                 )}
               </div>
 
+              {/* Multi-Route Shared Paths List */}
+              {isMultiRoute && routesOnLink.length > 0 && (
+                <div className="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2">
+                  <div className="text-[10px] font-bold uppercase tracking-wide text-indigo-800">
+                    POP-to-POP Routes Passing Through This Link ({routeCount})
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {routesOnLink.map((rt) => (
+                      <button
+                        key={rt.route_key}
+                        type="button"
+                        onClick={() => onViewInTopology?.({ svlan: rt.svlan })}
+                        className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-900 transition hover:bg-indigo-100"
+                      >
+                        {rt.svlan && (
+                          <span className="text-indigo-600">
+                            SVLAN {rt.svlan}
+                          </span>
+                        )}
+                        {rt.pop_to_pop_paths && (
+                          <span>• {rt.pop_to_pop_paths}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Compact Metadata Grid */}
               <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
                 <div className="rounded-lg bg-slate-50 px-2.5 py-1.5">
@@ -318,20 +332,23 @@ export function ProtectionLinkVisualList({
 
               {/* Footer Actions */}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                {svlanKey && onSelectSvlan ? (
+                {onViewInTopology ? (
                   <button
                     type="button"
-                    onClick={() => onSelectSvlan(svlanKey)}
+                    onClick={() =>
+                      onViewInTopology(
+                        isMultiRoute ? { linkQuery: linkId } : { svlan: svlanKey }
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800 transition hover:bg-sky-100"
                   >
-                    <Layers className="h-3.5 w-3.5" />
-                    View Full SVLAN {svlanKey} Path ({totalHops}{" "}
-                    {totalHops === 1 ? "hop" : "hops"})
+                    <Network className="h-3.5 w-3.5" />
+                    {isMultiRoute
+                      ? `View All ${routeCount} Routes in Topology`
+                      : `View POP-to-POP Topology`}
                   </button>
                 ) : (
-                  <span className="text-[11px] text-slate-400">
-                    SVLAN not specified
-                  </span>
+                  <span />
                 )}
 
                 {siteA && siteA !== "Site A" && (
@@ -349,205 +366,6 @@ export function ProtectionLinkVisualList({
               </div>
             </div>
           </article>
-        );
-      })}
-    </div>
-  );
-}
-
-export function ProtectionSvlanPathView({
-  records = [],
-  basePath = "/client",
-  highlightQuery = "",
-  emptyMessage = "No matching protection SVLAN paths found.",
-}) {
-  if (!records.length) {
-    return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center text-sm text-slate-500">
-        {emptyMessage}
-      </div>
-    );
-  }
-
-  const groupMap = new Map();
-  for (const rec of records) {
-    const svlanKey = (rec.svlan || "Unassigned").trim();
-    const popKey = (rec.pop_to_pop_paths || "").trim();
-    const compositeKey = `${svlanKey}::${popKey}`;
-    if (!groupMap.has(compositeKey)) {
-      groupMap.set(compositeKey, {
-        key: compositeKey,
-        svlan: svlanKey,
-        popToPop: popKey || "-",
-        minCapacity: rec.min_capacity_on_mw_paths || "-",
-        hops: [],
-        issueCount: 0,
-      });
-    }
-    const group = groupMap.get(compositeKey);
-    group.hops.push(rec);
-    if (rec.is_active_issue) group.issueCount += 1;
-    if (group.minCapacity === "-" && rec.min_capacity_on_mw_paths) {
-      group.minCapacity = rec.min_capacity_on_mw_paths;
-    }
-  }
-
-  const groups = Array.from(groupMap.values()).sort(
-    (a, b) => b.issueCount - a.issueCount || a.svlan.localeCompare(b.svlan)
-  );
-
-  return (
-    <div className="space-y-4">
-      {groups.map((group) => {
-        const hasIssue = group.issueCount > 0;
-        return (
-          <div
-            key={group.key}
-            className={`overflow-hidden rounded-2xl border bg-white shadow-xs ${
-              hasIssue ? "border-rose-300" : "border-slate-200"
-            }`}
-          >
-            {/* Path Header */}
-            <div
-              className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 ${
-                hasIssue
-                  ? "border-rose-100 bg-rose-50/70"
-                  : "border-slate-100 bg-slate-50/70"
-              }`}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-bold text-white">
-                  <Layers className="h-3.5 w-3.5" />
-                  SVLAN {group.svlan}
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {group.popToPop}
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
-                  {group.hops.length}{" "}
-                  {group.hops.length === 1 ? "Hop" : "Hops"}
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200">
-                  Min Cap: <strong>{group.minCapacity}</strong>
-                </span>
-              </div>
-
-              <div>
-                {hasIssue ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    {group.issueCount} Hop{group.issueCount > 1 ? "s" : ""} Issue
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    All Hops Working
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Visual End-to-End Hop Chain */}
-            <div className="divide-y divide-slate-100 p-4">
-              {group.hops.map((hop, idx) => {
-                const { siteA, siteB, linkId } = parseLinkEndpoints(hop);
-                const mwMeta = getMwStatusMeta(hop.mw_link_status);
-                const isMatch =
-                  matchesHighlight(linkId, highlightQuery) ||
-                  matchesHighlight(hop.unique_link_id, highlightQuery);
-
-                return (
-                  <div
-                    key={hop.id}
-                    className={`flex flex-col gap-2 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between ${
-                      isMatch ? "rounded-xl bg-sky-50/70 px-3" : ""
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${
-                          hop.is_active_issue ? "bg-rose-500" : "bg-emerald-500"
-                        }`}
-                      >
-                        {idx + 1}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-slate-900">
-                            {linkId}
-                          </span>
-                          {siteA && siteB && (
-                            <span className="hidden items-center gap-1 text-[11px] text-slate-500 sm:inline-flex">
-                              <span>{siteA}</span>
-                              <ArrowRight className="h-3 w-3" />
-                              <span>{siteB}</span>
-                            </span>
-                          )}
-                          {hop.mw_vendor && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
-                              {hop.mw_vendor}
-                            </span>
-                          )}
-                          {hop.config && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                              {hop.config}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-                          <span>
-                            Cap:{" "}
-                            <strong className="text-slate-700">
-                              {hop.report_capacity || "-"} /{" "}
-                              {hop.plan_capacity || "-"}
-                            </strong>
-                          </span>
-                          {hop.point_to_point_peering && (
-                            <span>Peering: {hop.point_to_point_peering}</span>
-                          )}
-                          {hop.owner && <span>Owner: {hop.owner}</span>}
-                          {hop.rca && (
-                            <span className="font-medium text-rose-700">
-                              RCA: {hop.rca}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-9 md:pl-0">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${mwMeta.badge}`}
-                      >
-                        MW: {mwMeta.label}
-                      </span>
-                      {hop.isis_protocol_status && (
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getIsisBadgeClass(
-                            hop.isis_protocol_status
-                          )}`}
-                        >
-                          ISIS: {hop.isis_protocol_status}
-                        </span>
-                      )}
-                      {siteA && siteA !== "Site A" && (
-                        <Link
-                          to={`${basePath}/site-issue-check?site_id=${encodeURIComponent(
-                            siteA
-                          )}`}
-                          className="ml-1 text-[11px] font-semibold text-sky-700 hover:underline"
-                        >
-                          Check
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
         );
       })}
     </div>

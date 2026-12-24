@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Activity,
-  AlertTriangle,
-  Building2,
   CheckCircle2,
   Database,
   GitFork,
   Layers,
   LayoutGrid,
   Loader2,
+  Network,
   RefreshCw,
   Search,
   SearchCheck,
@@ -18,7 +17,6 @@ import {
   ShieldOff,
   Table2,
   Upload,
-  WifiOff,
   X,
 } from "lucide-react";
 
@@ -26,19 +24,15 @@ import {
   fetchProtectionCheck,
   fetchTrackerDatabaseStatus,
 } from "../api/siteIssueCheckApi";
+import ProtectionTopologyView from "../components/siteIssue/ProtectionTopologyView";
 import ProtectionTrackerTable from "../components/siteIssue/ProtectionTrackerTable";
-import {
-  ProtectionLinkVisualList,
-  ProtectionSvlanPathView,
-} from "../components/siteIssue/ProtectionVisualViews";
+import { ProtectionLinkVisualList } from "../components/siteIssue/ProtectionVisualViews";
 import { useAuth } from "../context/AuthContext";
 
 const STATUS_FILTERS = [
   { key: "all", label: "All Links" },
-  { key: "issue", label: "Active Issues" },
+  { key: "issue", label: "MW Down / Partial" },
   { key: "working", label: "Working / Healthy" },
-  { key: "mw_down", label: "MW Down / Partial" },
-  { key: "isis_down", label: "ISIS Down" },
 ];
 
 const STATUS_FILTER_LABELS = Object.fromEntries(
@@ -47,7 +41,7 @@ const STATUS_FILTER_LABELS = Object.fromEntries(
 
 const VIEW_MODES = [
   { key: "link_visual", label: "By Link ID (Visual)", icon: LayoutGrid },
-  { key: "svlan_path", label: "By SVLAN Path", icon: Layers },
+  { key: "topology", label: "POP-to-POP Topology", icon: Network },
   { key: "table", label: "16-Col Table", icon: Table2 },
 ];
 
@@ -73,10 +67,9 @@ export default function ProtectionCheckPage() {
   const [queryInput, setQueryInput] = useState(initialQuery);
   const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [vendorFilter, setVendorFilter] = useState("");
   const [svlanFilter, setSvlanFilter] = useState(initialSvlan);
   const [viewMode, setViewMode] = useState(
-    initialSvlan ? "svlan_path" : "link_visual"
+    initialSvlan ? "topology" : "link_visual"
   );
   const [offset, setOffset] = useState(0);
 
@@ -97,14 +90,13 @@ export default function ProtectionCheckPage() {
   }, []);
 
   const loadProtectionLinks = useCallback(
-    async ({ q, filter, vendor, svlan, nextOffset }) => {
+    async ({ q, filter, svlan, nextOffset }) => {
       try {
         setLoading(true);
         setError("");
         const res = await fetchProtectionCheck({
           q,
           statusFilter: filter,
-          vendor,
           svlan,
           limit: PAGE_SIZE,
           offset: nextOffset,
@@ -132,18 +124,10 @@ export default function ProtectionCheckPage() {
     loadProtectionLinks({
       q: appliedQuery,
       filter: statusFilter,
-      vendor: vendorFilter,
       svlan: svlanFilter,
       nextOffset: offset,
     });
-  }, [
-    appliedQuery,
-    statusFilter,
-    vendorFilter,
-    svlanFilter,
-    offset,
-    loadProtectionLinks,
-  ]);
+  }, [appliedQuery, statusFilter, svlanFilter, offset, loadProtectionLinks]);
 
   const scrollToResults = () => {
     if (resultsSectionRef.current) {
@@ -178,34 +162,45 @@ export default function ProtectionCheckPage() {
     setSearchParams({});
   };
 
-  const handleFilterChange = (nextFilter, nextVendor = vendorFilter) => {
+  const handleFilterChange = (nextFilter) => {
     setStatusFilter(nextFilter);
-    setVendorFilter(nextVendor);
     setOffset(0);
   };
 
-  const handleCardSelect = (nextFilter, nextVendor = "") => {
+  const handleCardSelect = (nextFilter, nextViewMode = null) => {
     setStatusFilter(nextFilter);
-    setVendorFilter(nextVendor);
+    if (nextViewMode) setViewMode(nextViewMode);
     setOffset(0);
     scrollToResults();
   };
 
-  const handleViewFullSvlanPath = (svlanKey) => {
-    setQueryInput("");
-    setAppliedQuery("");
-    setVendorFilter("");
-    setStatusFilter("all");
-    setSvlanFilter(svlanKey);
-    setViewMode("svlan_path");
+  const handleViewInTopology = ({ svlan = "", linkQuery = "" } = {}) => {
+    if (linkQuery) {
+      setQueryInput(linkQuery);
+      setAppliedQuery(linkQuery);
+      setSvlanFilter("");
+      setStatusFilter("all");
+      syncUrlParams(linkQuery, "");
+    } else if (svlan) {
+      setQueryInput("");
+      setAppliedQuery("");
+      setSvlanFilter(svlan);
+      setStatusFilter("all");
+      syncUrlParams("", svlan);
+    }
+    setViewMode("topology");
     setOffset(0);
-    syncUrlParams("", svlanKey);
     scrollToResults();
+  };
+
+  const handleSelectSvlanFromTopology = (nextSvlan) => {
+    setSvlanFilter(nextSvlan);
+    setOffset(0);
+    syncUrlParams(appliedQuery, nextSvlan);
   };
 
   const handleResetFilters = () => {
     setStatusFilter("all");
-    setVendorFilter("");
     setSvlanFilter("");
     setOffset(0);
     syncUrlParams(appliedQuery, "");
@@ -213,16 +208,15 @@ export default function ProtectionCheckPage() {
 
   const summary = data?.summary || {
     total_links: 0,
-    total_svlans: 0,
+    total_routes: 0,
     active_issues: 0,
     working_links: 0,
-    mw_down_or_partial: 0,
-    isis_down: 0,
+    shared_links_count: 0,
     filtered_total: 0,
   };
-  const vendorBreakdown = data?.vendor_breakdown || [];
-  const svlanHopCounts = data?.svlan_hop_counts || {};
+  const routesList = data?.routes_list || [];
   const records = data?.records || [];
+  const topologyRecords = data?.topology_records || [];
   const verdict = data?.verdict || null;
 
   const totalPages = Math.max(
@@ -230,8 +224,7 @@ export default function ProtectionCheckPage() {
     Math.ceil((summary.filtered_total || 0) / PAGE_SIZE)
   );
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
-  const hasActiveFilters =
-    statusFilter !== "all" || Boolean(vendorFilter) || Boolean(svlanFilter);
+  const hasActiveFilters = statusFilter !== "all" || Boolean(svlanFilter);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
@@ -241,10 +234,10 @@ export default function ProtectionCheckPage() {
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 sm:text-2xl">
               <ShieldCheck className="h-6 w-6 text-sky-600" />
-              MW Protection Links
+              MW Protection Links &amp; POP-to-POP Topology
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Instantly check whether a Link ID or Site ID is on a MW protection path, inspect hop health visually, or view full SVLAN chains.
+              Check whether a Link ID or Site ID is on a MW protection route, see multi-route shared links, and explore POP-to-POP hop topology.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -278,7 +271,6 @@ export default function ProtectionCheckPage() {
                 loadProtectionLinks({
                   q: appliedQuery,
                   filter: statusFilter,
-                  vendor: vendorFilter,
                   svlan: svlanFilter,
                   nextOffset: offset,
                 });
@@ -305,7 +297,7 @@ export default function ProtectionCheckPage() {
               type="text"
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="Check Link ID or Site ID (e.g. AYW5140-AYW5220, MAW2084, SVLAN, POP Path, Owner, Vendor)..."
+              placeholder="Check Link ID or Site ID (e.g. AYW5140-AYW5220, MAW2084, SVLAN, POP Path, Owner)..."
               className="w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
             />
           </div>
@@ -361,20 +353,34 @@ export default function ProtectionCheckPage() {
               <div>
                 <div className="text-sm font-extrabold tracking-tight">
                   {verdict === "ON_PROTECTION_ISSUE"
-                    ? `ON PROTECTION PATH — ACTIVE ISSUE (${appliedQuery.toUpperCase()})`
+                    ? `ON PROTECTION PATH — MW ISSUE FOUND (${appliedQuery.toUpperCase()})`
                     : verdict === "ON_PROTECTION_OK"
                       ? `ON PROTECTION PATH — ALL WORKING (${appliedQuery.toUpperCase()})`
                       : `NOT ON PROTECTION PATH (${appliedQuery.toUpperCase()})`}
                 </div>
                 <p className="mt-0.5 text-xs opacity-90">
                   {verdict === "ON_PROTECTION_ISSUE"
-                    ? `Found on ${summary.total_links} protection link(s) across ${summary.total_svlans} SVLAN path(s) — ${summary.active_issues} link(s) currently have MW Link or ISIS issues.`
+                    ? `Carrying ${summary.total_routes} POP-to-POP route(s) across ${summary.total_links} link record(s) — ${summary.active_issues} link(s) are Down or Partial.`
                     : verdict === "ON_PROTECTION_OK"
-                      ? `Found on ${summary.total_links} protection link(s) across ${summary.total_svlans} SVLAN path(s). All matching protection hops are Working / ISIS Up.`
+                      ? `Carrying ${summary.total_routes} POP-to-POP route(s) across ${summary.total_links} link record(s). All matching MW protection links are Working.`
                       : "No matching link or site found in the MW Protection Tracker database."}
                 </p>
               </div>
             </div>
+
+            {verdict !== "NOT_ON_PROTECTION" && viewMode !== "topology" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("topology");
+                  scrollToResults();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-sky-800 shadow-xs ring-1 ring-slate-200 hover:bg-sky-50"
+              >
+                <Network className="h-3.5 w-3.5" />
+                Open in Topology
+              </button>
+            )}
           </div>
         )}
 
@@ -399,31 +405,13 @@ export default function ProtectionCheckPage() {
               );
             })}
 
-            {vendorFilter && (
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800">
-                <Building2 className="h-3.5 w-3.5" />
-                Vendor: {vendorFilter}
-                <button
-                  type="button"
-                  onClick={() => handleFilterChange(statusFilter, "")}
-                  className="rounded p-0.5 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900"
-                  aria-label="Clear vendor filter"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
             {svlanFilter && (
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">
                 <Layers className="h-3.5 w-3.5" />
                 SVLAN: {svlanFilter}
                 <button
                   type="button"
-                  onClick={() => {
-                    setSvlanFilter("");
-                    syncUrlParams(appliedQuery, "");
-                  }}
+                  onClick={() => handleSelectSvlanFromTopology("")}
                   className="rounded p-0.5 text-sky-600 hover:bg-sky-100 hover:text-sky-900"
                   aria-label="Clear SVLAN filter"
                 >
@@ -452,13 +440,13 @@ export default function ProtectionCheckPage() {
         )}
       </div>
 
-      {/* KPI Summary Cards (1-Click Filter) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* Clean 4-Card KPI Summary */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <button
           type="button"
-          onClick={() => handleCardSelect("all", "")}
+          onClick={() => handleCardSelect("all")}
           className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:border-sky-300 hover:shadow-sm ${
-            statusFilter === "all" && !vendorFilter
+            statusFilter === "all" && !svlanFilter
               ? "border-sky-500 ring-2 ring-sky-200"
               : "border-slate-200"
           }`}
@@ -467,39 +455,43 @@ export default function ProtectionCheckPage() {
             <span>Protection Links</span>
             <GitFork className="h-4 w-4 text-sky-600" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-slate-900">
-            {summary.total_links.toLocaleString()}
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-2xl font-extrabold text-slate-900">
+              {summary.total_links.toLocaleString()}
+            </span>
+            {summary.shared_links_count > 0 && (
+              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                {summary.shared_links_count} multi-route
+              </span>
+            )}
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => {
-            setViewMode("svlan_path");
-            handleCardSelect("all", "");
-          }}
-          className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4 text-left shadow-xs transition hover:border-sky-400 hover:shadow-sm"
+          onClick={() => handleCardSelect("all", "topology")}
+          className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 text-left shadow-xs transition hover:border-indigo-400 hover:shadow-sm"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-sky-800">
-            <span>SVLAN Paths</span>
-            <Layers className="h-4 w-4 text-sky-600" />
+          <div className="flex items-center justify-between text-xs font-medium text-indigo-900">
+            <span>POP-to-POP Routes</span>
+            <Network className="h-4 w-4 text-indigo-600" />
           </div>
-          <div className="mt-2 text-2xl font-extrabold text-sky-950">
-            {summary.total_svlans.toLocaleString()}
+          <div className="mt-2 text-2xl font-extrabold text-indigo-950">
+            {summary.total_routes.toLocaleString()}
           </div>
         </button>
 
         <button
           type="button"
-          onClick={() => handleCardSelect("issue", "")}
+          onClick={() => handleCardSelect("issue")}
           className={`rounded-2xl border bg-rose-50/70 p-4 text-left shadow-xs transition hover:border-rose-400 hover:shadow-sm ${
-            statusFilter === "issue" && !vendorFilter
+            statusFilter === "issue"
               ? "border-rose-500 ring-2 ring-rose-200"
               : "border-rose-200"
           }`}
         >
           <div className="flex items-center justify-between text-xs font-medium text-rose-800">
-            <span>Active Issues</span>
+            <span>MW Down / Partial</span>
             <ShieldAlert className="h-4 w-4 text-rose-600" />
           </div>
           <div className="mt-2 text-2xl font-extrabold text-rose-900">
@@ -509,9 +501,9 @@ export default function ProtectionCheckPage() {
 
         <button
           type="button"
-          onClick={() => handleCardSelect("working", "")}
+          onClick={() => handleCardSelect("working")}
           className={`rounded-2xl border bg-emerald-50/60 p-4 text-left shadow-xs transition hover:border-emerald-400 hover:shadow-sm ${
-            statusFilter === "working" && !vendorFilter
+            statusFilter === "working"
               ? "border-emerald-500 ring-2 ring-emerald-200"
               : "border-emerald-200"
           }`}
@@ -524,144 +516,9 @@ export default function ProtectionCheckPage() {
             {summary.working_links.toLocaleString()}
           </div>
         </button>
-
-        <button
-          type="button"
-          onClick={() => handleCardSelect("mw_down", "")}
-          className={`rounded-2xl border bg-amber-50/60 p-4 text-left shadow-xs transition hover:border-amber-400 hover:shadow-sm ${
-            statusFilter === "mw_down" && !vendorFilter
-              ? "border-amber-500 ring-2 ring-amber-200"
-              : "border-amber-200"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-amber-800">
-            <span>MW Down / Partial</span>
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-amber-900">
-            {summary.mw_down_or_partial.toLocaleString()}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleCardSelect("isis_down", "")}
-          className={`rounded-2xl border bg-purple-50/60 p-4 text-left shadow-xs transition hover:border-purple-400 hover:shadow-sm ${
-            statusFilter === "isis_down" && !vendorFilter
-              ? "border-purple-500 ring-2 ring-purple-200"
-              : "border-purple-200"
-          }`}
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-purple-800">
-            <span>ISIS Down</span>
-            <WifiOff className="h-4 w-4 text-purple-600" />
-          </div>
-          <div className="mt-2 text-2xl font-extrabold text-purple-900">
-            {summary.isis_down.toLocaleString()}
-          </div>
-        </button>
       </div>
 
-      {/* Vendor Breakdown Cards */}
-      {vendorBreakdown.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Building2 className="h-4 w-4 text-sky-600" />
-                Vendor-wise Protection Link Status
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Click any vendor or count to filter protection links immediately.
-              </p>
-            </div>
-            {vendorFilter && (
-              <button
-                type="button"
-                onClick={() => handleFilterChange(statusFilter, "")}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                <X className="h-3.5 w-3.5" />
-                Show All Vendors
-              </button>
-            )}
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {vendorBreakdown.map((item) => {
-              const isSelected = vendorFilter === item.vendor;
-              const isIssueActive = isSelected && statusFilter === "issue";
-              const isWorkingActive = isSelected && statusFilter === "working";
-
-              return (
-                <div
-                  key={item.vendor}
-                  className={`rounded-xl border p-4 transition ${
-                    isSelected
-                      ? "border-sky-400 bg-sky-50/30 ring-2 ring-sky-100"
-                      : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCardSelect("all", item.vendor)}
-                      className="truncate text-left text-sm font-bold text-slate-900 hover:text-sky-700"
-                    >
-                      {item.vendor}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCardSelect("all", item.vendor)}
-                      className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-sky-50 hover:text-sky-700"
-                    >
-                      {item.total_links.toLocaleString()} links
-                    </button>
-                  </div>
-
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCardSelect("issue", item.vendor)}
-                      className={`rounded-lg border px-3 py-2 text-left transition ${
-                        isIssueActive
-                          ? "border-rose-500 bg-rose-100 ring-2 ring-rose-200"
-                          : "border-rose-200 bg-rose-50/70 hover:border-rose-400 hover:bg-rose-100/70"
-                      }`}
-                    >
-                      <div className="text-[11px] font-semibold text-rose-800">
-                        Active Issues
-                      </div>
-                      <div className="mt-0.5 text-xl font-extrabold text-rose-900">
-                        {item.active_issues.toLocaleString()}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleCardSelect("working", item.vendor)}
-                      className={`rounded-lg border px-3 py-2 text-left transition ${
-                        isWorkingActive
-                          ? "border-emerald-500 bg-emerald-100 ring-2 ring-emerald-200"
-                          : "border-emerald-200 bg-emerald-50/70 hover:border-emerald-400 hover:bg-emerald-100/70"
-                      }`}
-                    >
-                      <div className="text-[11px] font-semibold text-emerald-800">
-                        Working
-                      </div>
-                      <div className="mt-0.5 text-xl font-extrabold text-emerald-900">
-                        {item.working_links.toLocaleString()}
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Results Section (3-Way View Switcher: Link Visual [Default], SVLAN Path, 16-Col Table) */}
+      {/* Main Content: By Link ID (Default) | POP-to-POP Topology | 16-Col Table */}
       <section
         ref={resultsSectionRef}
         className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm"
@@ -669,7 +526,9 @@ export default function ProtectionCheckPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-bold text-slate-900">
-              Protection Links
+              {viewMode === "topology"
+                ? "POP-to-POP Protection Topology"
+                : "Protection Links"}
             </h2>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
               Showing {records.length.toLocaleString()} of{" "}
@@ -678,7 +537,6 @@ export default function ProtectionCheckPage() {
             {hasActiveFilters && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800 ring-1 ring-sky-200">
                 {svlanFilter ? `SVLAN ${svlanFilter} • ` : ""}
-                {vendorFilter ? `${vendorFilter} • ` : ""}
                 {STATUS_FILTER_LABELS[statusFilter] || statusFilter}
               </span>
             )}
@@ -717,7 +575,7 @@ export default function ProtectionCheckPage() {
               })}
             </div>
 
-            {totalPages > 1 && (
+            {viewMode !== "topology" && totalPages > 1 && (
               <div className="flex items-center gap-2 text-xs">
                 <button
                   type="button"
@@ -750,10 +608,9 @@ export default function ProtectionCheckPage() {
           {viewMode === "link_visual" && (
             <ProtectionLinkVisualList
               records={records}
-              svlanHopCounts={svlanHopCounts}
               basePath={basePath}
               highlightQuery={appliedQuery}
-              onSelectSvlan={handleViewFullSvlanPath}
+              onViewInTopology={handleViewInTopology}
               emptyMessage={
                 appliedQuery || hasActiveFilters
                   ? "No protection links found under the current search or filter."
@@ -762,14 +619,17 @@ export default function ProtectionCheckPage() {
             />
           )}
 
-          {viewMode === "svlan_path" && (
-            <ProtectionSvlanPathView
-              records={records}
-              basePath={basePath}
+          {viewMode === "topology" && (
+            <ProtectionTopologyView
+              topologyRecords={topologyRecords}
+              routesList={routesList}
+              selectedSvlan={svlanFilter}
               highlightQuery={appliedQuery}
+              basePath={basePath}
+              onSelectSvlan={handleSelectSvlanFromTopology}
               emptyMessage={
                 appliedQuery || hasActiveFilters
-                  ? "No protection SVLAN paths found under the current search or filter."
+                  ? "No POP-to-POP protection routes match the current search or filter."
                   : "No MW Protection Tracker uploaded yet. Ask an Admin to upload it from Tracker Upload."
               }
             />

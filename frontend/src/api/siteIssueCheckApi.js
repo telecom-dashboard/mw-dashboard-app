@@ -70,7 +70,6 @@ export async function fetchProtectionTrackerRecords(q = "", limit = 500) {
 export async function fetchProtectionCheck({
   q = "",
   statusFilter = "all",
-  vendor = "",
   svlan = "",
   limit = 500,
   offset = 0,
@@ -82,9 +81,6 @@ export async function fetchProtectionCheck({
   };
   if (q && q.trim()) {
     params.q = q.trim();
-  }
-  if (vendor && vendor.trim()) {
-    params.vendor = vendor.trim();
   }
   if (svlan && svlan.trim()) {
     params.svlan = svlan.trim();
