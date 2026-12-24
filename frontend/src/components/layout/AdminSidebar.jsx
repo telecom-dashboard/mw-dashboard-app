@@ -1,8 +1,8 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { adminMenuItems } from "../../constants/adminMenuConfig";
+import { adminMenuGroups, adminMenuItems } from "../../constants/adminMenuConfig";
 import { fetchLinkLevelFlow, linkLevelQueryKeys } from "../../api/linkLevelApi";
 import { useLoading } from "../../context/LoadingContext";
 
@@ -10,11 +10,20 @@ function AdminSidebar({ isOpen, isCollapsed, isMobile, onClose }) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const { pulseLoading } = useLoading();
-  const sidebarWidth = isCollapsed ? "w-[68px]" : "w-[220px]";
+  const sidebarWidth = isCollapsed ? "w-[68px]" : "w-[232px]";
 
-  const visibleMenuItems = [...adminMenuItems]
-    .filter((item) => item.visible)
-    .sort((a, b) => a.order - b.order);
+  const groupedMenuItems = useMemo(() => {
+    const visible = [...adminMenuItems]
+      .filter((item) => item.visible)
+      .sort((a, b) => a.order - b.order);
+
+    return adminMenuGroups
+      .map((group) => ({
+        ...group,
+        items: visible.filter((item) => item.group === group.key),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, []);
 
   const handleItemClick = useCallback(
     (path) => {
@@ -44,28 +53,28 @@ function AdminSidebar({ isOpen, isCollapsed, isMobile, onClose }) {
     <>
       {isMobile && isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-sky-950/20 backdrop-blur-sm"
+          className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-sm"
           onClick={onClose}
         />
       )}
 
       <aside
         className={[
-          "fixed left-0 top-0 z-50 h-screen border-r border-sky-200 bg-gradient-to-b from-sky-50 via-white to-cyan-50 text-slate-700 shadow-[0_8px_30px_rgba(14,165,233,0.10)] transition-all duration-300",
+          "fixed left-0 top-0 z-50 h-screen border-r border-slate-200 bg-white text-slate-700 shadow-sm transition-all duration-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200",
           sidebarWidth,
           isOpen ? "translate-x-0" : "-translate-x-full",
         ].join(" ")}
       >
         <div className="flex h-full flex-col">
-          <div className="border-b border-sky-100 px-3 py-3">
+          <div className="border-b border-slate-200 px-3 py-3 dark:border-slate-800">
             <div className="flex items-center justify-between">
               {!isCollapsed && (
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-bold tracking-tight text-sky-900">
-                    Telecom Admin
+                  <h2 className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                    Telecom NOC
                   </h2>
-                  <p className="mt-0.5 text-[10px] text-sky-600">
-                    Management Panel
+                  <p className="mt-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                    MW Operations Console
                   </p>
                 </div>
               )}
@@ -73,7 +82,7 @@ function AdminSidebar({ isOpen, isCollapsed, isMobile, onClose }) {
               {isMobile && (
                 <button
                   onClick={onClose}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-sky-200 bg-white text-sky-700 shadow-sm transition hover:bg-sky-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   <X size={16} />
                 </button>
@@ -82,41 +91,63 @@ function AdminSidebar({ isOpen, isCollapsed, isMobile, onClose }) {
           </div>
 
           <div className="sidebar-scroll flex-1 overflow-y-auto px-2 py-3">
-            <div className="space-y-1">
-              {visibleMenuItems.map((item) => {
-                const Icon = item.icon;
+            <div className="space-y-4">
+              {groupedMenuItems.map((group, groupIndex) => (
+                <div key={group.key}>
+                  {!isCollapsed ? (
+                    <div className="mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+                      {group.label}
+                    </div>
+                  ) : (
+                    groupIndex > 0 && (
+                      <div className="mx-2 my-2 border-t border-slate-200 dark:border-slate-800" />
+                    )
+                  )}
 
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    end={item.path === "/admin"}
-                    title={item.label}
-                    onClick={() => handleItemClick(item.path)}
-                    onMouseEnter={
-                      item.path === "/admin/link-level" ? prefetchLinkLevel : undefined
-                    }
-                    onFocus={
-                      item.path === "/admin/link-level" ? prefetchLinkLevel : undefined
-                    }
-                    className={({ isActive }) =>
-                      [
-                        "group flex items-center rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-200",
-                        isCollapsed ? "justify-center" : "gap-2.5",
-                        isActive
-                          ? "bg-gradient-to-r from-sky-500 to-cyan-400 text-white shadow-md shadow-sky-200"
-                          : "text-slate-600 hover:bg-sky-100/70 hover:text-sky-800",
-                      ].join(" ")
-                    }
-                  >
-                    <Icon
-                      size={16}
-                      className="shrink-0 transition-transform duration-200 group-hover:scale-105"
-                    />
-                    {!isCollapsed && <span className="truncate">{item.label}</span>}
-                  </NavLink>
-                );
-              })}
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+
+                      return (
+                        <NavLink
+                          key={item.path}
+                          to={item.path}
+                          end={item.path === "/admin"}
+                          title={item.label}
+                          onClick={() => handleItemClick(item.path)}
+                          onMouseEnter={
+                            item.path === "/admin/link-level"
+                              ? prefetchLinkLevel
+                              : undefined
+                          }
+                          onFocus={
+                            item.path === "/admin/link-level"
+                              ? prefetchLinkLevel
+                              : undefined
+                          }
+                          className={({ isActive }) =>
+                            [
+                              "group flex items-center rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-150",
+                              isCollapsed ? "justify-center" : "gap-2.5",
+                              isActive
+                                ? "bg-sky-600 font-semibold text-white shadow-xs dark:bg-sky-600 dark:text-white"
+                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
+                            ].join(" ")
+                          }
+                        >
+                          <Icon
+                            size={16}
+                            className="shrink-0 transition-transform duration-150 group-hover:scale-105"
+                          />
+                          {!isCollapsed && (
+                            <span className="truncate">{item.label}</span>
+                          )}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

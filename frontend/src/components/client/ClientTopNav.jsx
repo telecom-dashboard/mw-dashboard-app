@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Moon, Sun } from "lucide-react";
 
 import {
   clientPageQueryKeys,
@@ -10,6 +10,7 @@ import {
 } from "../../api/clientPageApi";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
+import { useTheme } from "../../context/ThemeContext";
 import TopLoadingBar from "../common/TopLoadingBar";
 
 function ClientTopNav() {
@@ -18,6 +19,7 @@ function ClientTopNav() {
 
   const { user, logout } = useAuth();
   const { pulseLoading } = useLoading();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -83,7 +85,7 @@ function ClientTopNav() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
       <TopLoadingBar />
 
       <div className="px-3 py-2 sm:px-5">
@@ -92,15 +94,15 @@ function ClientTopNav() {
             <button
               type="button"
               onClick={() => goTo(featuredPath)}
-              className="flex min-w-0 items-center gap-2 text-slate-900 transition hover:text-sky-700"
+              className="flex min-w-0 items-center gap-2 text-slate-900 transition hover:text-sky-700 dark:text-white dark:hover:text-sky-400"
             >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 via-cyan-500 to-teal-400 text-white shadow-sm">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-600 text-white shadow-sm">
                 <LayoutDashboard size={14} />
               </div>
 
               <div className="hidden min-w-0 sm:flex flex-col leading-tight">
                 <span className="truncate text-sm font-semibold">Network Monitoring</span>
-                <span className="truncate text-[11px] text-sky-700">
+                <span className="truncate text-[11px] text-sky-600 dark:text-sky-400">
                   Client Workspace
                 </span>
               </div>
@@ -113,8 +115,8 @@ function ClientTopNav() {
                 className={[
                   "relative inline-flex h-8 items-center text-sm font-semibold transition",
                   location.pathname === "/client/site-issue-check"
-                    ? "text-sky-800"
-                    : "text-slate-700 hover:text-sky-800",
+                    ? "text-sky-700 dark:text-sky-400"
+                    : "text-slate-700 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400",
                 ].join(" ")}
               >
                 <span className="truncate">Site Issue Check</span>
@@ -134,8 +136,8 @@ function ClientTopNav() {
                 className={[
                   "relative inline-flex h-8 items-center text-sm font-semibold transition",
                   location.pathname === "/client/utilization-check"
-                    ? "text-sky-800"
-                    : "text-slate-700 hover:text-sky-800",
+                    ? "text-sky-700 dark:text-sky-400"
+                    : "text-slate-700 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400",
                 ].join(" ")}
               >
                 <span className="truncate">Utilization Check</span>
@@ -155,8 +157,8 @@ function ClientTopNav() {
                 className={[
                   "relative inline-flex h-8 items-center text-sm font-semibold transition",
                   location.pathname === "/client/protection-links"
-                    ? "text-sky-800"
-                    : "text-slate-700 hover:text-sky-800",
+                    ? "text-sky-700 dark:text-sky-400"
+                    : "text-slate-700 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400",
                 ].join(" ")}
               >
                 <span className="truncate">Protection Links</span>
@@ -181,8 +183,8 @@ function ClientTopNav() {
                     className={[
                       "relative inline-flex h-8 items-center text-sm font-medium transition",
                       isActive
-                        ? "text-sky-800"
-                        : "text-slate-600 hover:text-sky-800",
+                        ? "text-sky-700 dark:text-sky-400"
+                        : "text-slate-600 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400",
                     ].join(" ")}
                   >
                     <span className="truncate">{item.label}</span>
@@ -204,8 +206,8 @@ function ClientTopNav() {
                 className={[
                   "group relative inline-flex h-8 items-center gap-1.5 text-sm font-medium transition",
                   hasActiveTablePage || menuOpen
-                    ? "text-sky-800"
-                    : "text-slate-600 hover:text-sky-800",
+                    ? "text-sky-700 dark:text-sky-400"
+                    : "text-slate-600 hover:text-sky-700 dark:text-slate-300 dark:hover:text-sky-400",
                 ].join(" ")}
               >
                 <span>Tables</span>
@@ -222,7 +224,7 @@ function ClientTopNav() {
               </button>
 
               {menuOpen && (
-                <div className="absolute left-0 top-full z-50 mt-3 min-w-[240px] border border-slate-200 bg-white py-2 shadow-xl">
+                <div className="absolute left-0 top-full z-50 mt-3 min-w-[240px] rounded-xl border border-slate-200 bg-white py-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                   {loading ? (
                     <div className="px-3 py-2 text-xs text-slate-500">
                       Loading pages...
@@ -250,8 +252,8 @@ function ClientTopNav() {
                             className={[
                               "relative flex w-full items-center px-3 py-2 text-left text-sm transition",
                               isActive
-                                ? "bg-sky-50 text-sky-800"
-                                : "text-slate-700 hover:bg-slate-50 hover:text-sky-800",
+                                ? "bg-sky-50 text-sky-800 dark:bg-slate-800 dark:text-sky-400"
+                                : "text-slate-700 hover:bg-slate-50 hover:text-sky-800 dark:text-slate-200 dark:hover:bg-slate-800",
                             ].join(" ")}
                           >
                             <span className="truncate">{item.label}</span>
@@ -261,7 +263,6 @@ function ClientTopNav() {
                           </button>
                         );
                       })}
-
                     </div>
                   )}
                 </div>
@@ -270,11 +271,29 @@ function ClientTopNav() {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={
+                isDark
+                  ? "Switch to Light Mode (Day Shift)"
+                  : "Switch to Dark Mode (Night Shift)"
+              }
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
+                isDark
+                  ? "border-amber-500/40 bg-slate-800 text-amber-300 hover:bg-slate-700"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {isDark ? <Sun size={14} /> : <Moon size={14} />}
+              <span className="hidden sm:inline">{isDark ? "Day" : "Night"}</span>
+            </button>
+
             <div className="hidden sm:flex flex-col items-end leading-tight">
-              <span className="text-xs font-semibold text-slate-800">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                 {user?.username || "User"}
               </span>
-              <span className="text-[11px] capitalize text-sky-700">
+              <span className="text-[11px] capitalize text-sky-600 dark:text-sky-400">
                 {user?.role || ""}
               </span>
             </div>
@@ -282,7 +301,7 @@ function ClientTopNav() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <LogOut size={14} />
               <span className="hidden sm:inline">Logout</span>

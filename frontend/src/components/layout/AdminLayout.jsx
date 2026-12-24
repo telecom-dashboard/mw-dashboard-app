@@ -1,20 +1,24 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
+import { useTheme } from "../../context/ThemeContext";
 import AdminSidebar from "./AdminSidebar";
 import TopLoadingBar from "../common/TopLoadingBar";
 import {
   LayoutDashboard,
   Menu,
+  Moon,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
+  Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 function AdminLayout() {
   const { user, logout } = useAuth();
   const { pulseLoading } = useLoading();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -67,10 +71,10 @@ function AdminLayout() {
       ? "lg:ml-0"
       : isSidebarCollapsed
       ? "lg:ml-[68px]"
-      : "lg:ml-[220px]";
+      : "lg:ml-[232px]";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-cyan-50 text-slate-800">
+    <div className="min-h-screen bg-slate-50 text-slate-800 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
       <AdminSidebar
         isOpen={isSidebarOpen}
         isCollapsed={isSidebarCollapsed}
@@ -79,7 +83,7 @@ function AdminLayout() {
       />
 
       <div className={`min-h-screen transition-all duration-300 ${sidebarWidthClass}`}>
-        <header className="sticky top-0 z-40 border-b border-sky-100 bg-white/90 backdrop-blur-md">
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
           <TopLoadingBar />
 
           <div className="flex h-12 items-center justify-between px-3 sm:px-4">
@@ -87,7 +91,7 @@ function AdminLayout() {
               <button
                 onClick={handleMenuClick}
                 title="Toggle sidebar"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-sky-200 bg-white text-sky-700 transition hover:bg-sky-50"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <Menu size={16} />
               </button>
@@ -96,7 +100,7 @@ function AdminLayout() {
                 <button
                   onClick={toggleSidebarCollapse}
                   title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-sky-200 bg-white text-sky-700 transition hover:bg-sky-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   {isSidebarCollapsed ? (
                     <PanelLeftOpen size={16} />
@@ -108,17 +112,17 @@ function AdminLayout() {
 
               <button
                 onClick={goAdminHome}
-                className="flex items-center gap-2 px-1 py-1 transition hover:text-sky-700"
+                className="flex items-center gap-2 px-1 py-1 transition hover:text-sky-700 dark:hover:text-sky-400"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-sky-500 to-cyan-400 text-white shadow-sm">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white shadow-xs">
                   <LayoutDashboard size={15} />
                 </div>
 
                 <div className="hidden sm:flex flex-col items-start leading-tight">
-                  <span className="text-sm font-semibold text-sky-950">
+                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
                     Network Monitoring
                   </span>
-                  <span className="text-[11px] text-sky-600">
+                  <span className="text-[11px] text-sky-600 dark:text-sky-400">
                     Admin Console
                   </span>
                 </div>
@@ -126,18 +130,38 @@ function AdminLayout() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={
+                  isDark
+                    ? "Switch to Light Mode (Day Shift)"
+                    : "Switch to Dark Mode (Night Shift)"
+                }
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
+                  isDark
+                    ? "border-amber-500/40 bg-slate-800 text-amber-300 hover:bg-slate-700"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {isDark ? <Sun size={14} /> : <Moon size={14} />}
+                <span className="hidden sm:inline">
+                  {isDark ? "Day" : "Night"}
+                </span>
+              </button>
+
               <div className="hidden sm:flex flex-col items-end leading-tight">
-                <span className="text-xs font-semibold text-slate-800">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                   {user?.username || "Admin"}
                 </span>
-                <span className="text-[11px] capitalize text-sky-600">
+                <span className="text-[11px] capitalize text-sky-600 dark:text-sky-400">
                   {user?.role || ""}
                 </span>
               </div>
 
               <button
                 onClick={handleLogout}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2.5 text-xs font-medium text-sky-700 transition hover:bg-sky-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <LogOut size={14} />
                 <span className="hidden sm:inline">Logout</span>
@@ -146,8 +170,8 @@ function AdminLayout() {
           </div>
         </header>
 
-        <main className="p-3 sm:p-4 lg:p-5">
-          <div className="min-h-[calc(100vh-72px)]  border border-sky-100 bg-white/90 p-3 shadow-sm sm:p-4 lg:p-5">
+        <main className="p-2.5 sm:p-3.5 lg:p-4">
+          <div className="min-h-[calc(100vh-72px)] rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3.5 lg:p-4 dark:border-slate-800 dark:bg-slate-900">
             <Outlet />
           </div>
         </main>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controls, ReactFlow } from "@xyflow/react";
 import { Eye, EyeOff, GitBranch, Loader2, Search, ShieldAlert } from "lucide-react";
@@ -976,6 +977,8 @@ export default function AdminLinkLevelPage() {
     typeof user?.role === "string" && user.role.trim().toLowerCase() === "admin";
   const basePath = isAdmin ? "/admin" : "/client";
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const handledUrlSiteRef = useRef("");
   const flowRef = useRef(null);
   const didRestoreRef = useRef(false);
   const suppressViewportPersistRef = useRef(false);
@@ -1803,6 +1806,81 @@ export default function AdminLinkLevelPage() {
     focusNode,
     centerNodeInView,
     autoTraceOnSearch,
+    handleTracePath,
+  ]);
+
+  useEffect(() => {
+    const urlSite = String(searchParams.get("site") || "").trim();
+    const shouldTrace = searchParams.get("trace") !== "0";
+    if (!urlSite || loading || !flowReady || flow.nodes.length === 0) return;
+
+    const urlKey = `${urlSite.toUpperCase()}|${shouldTrace ? "1" : "0"}`;
+    if (handledUrlSiteRef.current === urlKey) return;
+    handledUrlSiteRef.current = urlKey;
+
+    const query = urlSite.toLowerCase();
+    const upperSite = urlSite.toUpperCase();
+    setSearchInput(upperSite);
+    setFindError("");
+    setIssueSiteId(upperSite);
+
+    const exactNodeMatch = searchableNodes.find(
+      ({ siteId, popSite, linkId }) =>
+        siteId === query || popSite === query || linkId === query
+    );
+    const exactEdgeMatch = searchableEdges.find(({ linkId }) => linkId === query);
+    const partialNodeMatch =
+      exactNodeMatch ||
+      searchableNodes.find(
+        ({ siteId, popSite, linkId }) =>
+          siteId.includes(query) ||
+          popSite.includes(query) ||
+          linkId.includes(query)
+      );
+    const partialEdgeMatch =
+      exactEdgeMatch ||
+      searchableEdges.find(({ linkId }) => linkId.includes(query));
+
+    const foundNode =
+      partialNodeMatch?.node ||
+      (partialEdgeMatch?.focusNodeId
+        ? nodesById.get(partialEdgeMatch.focusNodeId)
+        : null);
+
+    if (foundNode) {
+      const resolvedSiteId = String(
+        foundNode.data?.siteId || foundNode.data?.label || upperSite
+      )
+        .trim()
+        .toUpperCase();
+      setIssueSiteId(resolvedSiteId);
+      focusNode(foundNode.id);
+      centerNodeInView(foundNode.id, 180);
+      if (shouldTrace) {
+        handleTracePath(foundNode);
+      }
+    } else {
+      setFindError(
+        "Site ID or link connection not found on current topology. You can still check the Site Issues tab."
+      );
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("site");
+    nextParams.delete("trace");
+    setSearchParams(nextParams, { replace: true });
+  }, [
+    searchParams,
+    setSearchParams,
+    loading,
+    flowReady,
+    flow.nodes.length,
+    searchableNodes,
+    searchableEdges,
+    nodesById,
+    setSearchInput,
+    focusNode,
+    centerNodeInView,
     handleTracePath,
   ]);
 
