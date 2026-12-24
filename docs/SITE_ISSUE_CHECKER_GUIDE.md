@@ -1,9 +1,10 @@
-# MW Site Issue Checker & Utilization Check — အသုံးပြုနည်းလမ်းညွှန် (User & Admin Guide)
+# MW Site Issue Checker, Utilization Check & Protection Links — အသုံးပြုနည်းလမ်းညွှန် (User & Admin Guide)
 
-ဤ Feature သည် Excel ၅ ဖိုင်ကို ကိုယ်တိုင်ဖွင့်ရှာနေရန် မလိုဘဲ PostgreSQL Database ထဲတွင် စုစည်းသိမ်းဆည်းကာ Browser မှ **Site ID တစ်ချက်တည်းရိုက်ရှာရုံဖြင့် Issue ရှိ/မရှိ** နှင့် **Link အားလုံး၏ Utilization (Over >=70%, 80%–90%, >90% Vendor-wise နှင့် Under <70%)** ကို ချက်ချင်းစစ်ဆေးနိုင်ရန် တည်ဆောက်ထားပါသည်။
+ဤ Feature သည် Excel ၅ ဖိုင်ကို ကိုယ်တိုင်ဖွင့်ရှာနေရန် မလိုဘဲ PostgreSQL Database ထဲတွင် စုစည်းသိမ်းဆည်းကာ Browser မှ **Site ID / Link ID တစ်ချက်တည်းရိုက်ရှာရုံဖြင့် Issue ရှိ/မရှိ**၊ **Link အားလုံး၏ Utilization** နှင့် **Protection Path & POP-to-POP Topology** ကို ချက်ချင်းစစ်ဆေးနိုင်ရန် တည်ဆောက်ထားပါသည်။
 
 - **Site Issue Check (Issue & >=70% Alert Only)**: `/admin/site-issue-check` (Admin) နှင့် `/client/site-issue-check` (Team ၁၀ ယောက်)
 - **Utilization Check (All Links + Vendor-wise 80–90% & >90%)**: `/admin/utilization-check` (Admin) နှင့် `/client/utilization-check` (Team ၁၀ ယောက်)
+- **Protection Links & POP-to-POP Topology**: `/admin/protection-links` (Admin) နှင့် `/client/protection-links` (Team ၁၀ ယောက်)
 - **Tracker Upload (Admin Only)**: `/admin/site-issue-upload`
 
 *(မှတ်ချက် — မလိုအပ်တော့သော Standalone Topology page `/admin/topology` ကို Sidebar နှင့် Router ထဲမှ ဖယ်ရှားထားပြီးဖြစ်ပါသည်။)*
@@ -50,12 +51,17 @@
 3. **Utilization Check** (`/client/utilization-check`) တွင် —
    - Site ID, Link Name, Township, Zone, TX Vendor, Ring ID သို့မဟုတ် PBA Site ဖြင့် ရှာဖွေနိုင်သည်။
    - **KPI Summary Cards** (`Total Links`, `Over >=70%`, `80% – 90%`, `>90% Critical`, `Under <70%`, `Reported Issues`) နှင့် **Vendor-wise Utilization (`80% – 90%` & `>90%`) Cards** များပေါ်ရှိ မည်သည့် Count / Vendor Card ကိုမဆို နှိပ်လိုက်သည်နှင့် အောက်ပိုင်းရှိ `MW Weekly Utilization Report` Table သို့ အလိုအလျောက် Scroll ဆင်းပြီး သက်ဆိုင်ရာ Link စာရင်းကို ချက်ချင်း Filter လုပ်ပြသပေးပါသည်။
+4. **Protection Links & POP-to-POP Topology** (`/client/protection-links` သို့မဟုတ် `/admin/protection-links`) တွင် —
+   - Site ID သို့မဟုတ် Link ID ရိုက်ရှာလိုက်သည်နှင့် ထို Site/Link သည် Protection Path ပေါ်တွင် ရှိ/မရှိ (`ON PROTECTION PATH — ALL WORKING`, `ON PROTECTION PATH — MW ISSUE FOUND`, `NOT ON PROTECTION PATH`) ကို ချက်ချင်းပြပေးသည်။
+   - **`POP-to-POP Topology` (Default View)**: အပေါ်ပိုင်းရှိ **`POP-to-POP Route Hop Summary`** Table တွင် `SVLAN`, `POP to POP Paths`, နှင့် `Hops (MW Link A-B)` ကို မြားချိတ်တန်း (`A → B → C`) ဖြင့် ရှင်းရှင်းလင်းလင်း ကြည့်နိုင်ပြီး အောက်ပိုင်းရှိ Interactive Topology တွင် Node များကို Mouse ဖြင့် ဆွဲရွှေ့ခြင်း၊ `Reset Layout`၊ `Compact Labels` / `Full Link Labels` ပြောင်းခြင်း၊ Route Dropdown ဖြင့် တစ်လမ်းချင်းခွဲကြည့်ခြင်းနှင့် Node/Link ကို နှိပ်၍ သယ်ဆောင်နေသော Multi-Route စာရင်းအပြည့်အစုံ ကြည့်ခြင်းတို့ ပြုလုပ်နိုင်သည်။
+   - **`By Link ID (Excel Table)`**: မူရင်း Excel ပုံစံအတိုင်း 16-Column နှင့် `SVLAN` Merged Cells ပါဝင်သော Spreadsheet Table ဖြင့် ကြည့်ရှုနိုင်သည်။
 
 ## ၄။ API Endpoints (Reference)
 
 - `GET /api/site-issue-check/status` — Tracker ၅ ခု၏ Database Record အရေအတွက်နှင့် နောက်ဆုံး Import အချိန်
 - `GET /api/site-issue-check/lookup?site_id=MWW3147` — Site ID တစ်ခုချင်းစီအတွက် Tracker ၅ ခုလုံး 1-Click Issue Lookup (Weekly Utilization မှ `>=70%` / Issue များသာ)
 - `GET /api/site-issue-check/utilization-check?q=&usage_filter=all|over|under|issue|80_90|gt_90&vendor=&limit=200&offset=0` — Weekly Utilization Report မှ Link အားလုံး (Over, 80%–90%, >90%, Under <70%) + Vendor-wise `80_90`/`gt_90` Breakdown + Matching High Utilization Tracker Rows
+- `GET /api/site-issue-check/protection-check?q=&status_filter=all|issue|working|mw_down&svlan=&limit=500&offset=0` — 1-Click Protection Verdict၊ Multi-Route Convergence၊ Matched Route Dropdown နှင့် POP-to-POP Topology Hop Chains
 - `GET /api/site-issue-check/rsl-tracker?q=...` — RSL Tracker 19-Column Records
 - `GET /api/site-issue-check/high-utilization?q=...` — High Utilization 20-Column Records
 - `GET /api/site-issue-check/protection-tracker?q=...` — MW Protection 16-Column Records

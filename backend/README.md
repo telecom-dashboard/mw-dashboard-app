@@ -41,6 +41,7 @@ Endpoints under `/api/site-issue-check`:
 - `GET /status` — Database record counts and last import timestamps for all 5 trackers.
 - `GET /lookup?site_id=<SITE_ID>` — 1-Click Site ID lookup across all 5 trackers with verdict (`ISSUE`, `WARNING`, `OK`, `NOT_FOUND`). For `weekly_utilization`, returns **only** over-utilized (`>=70%`) or reported-issue links.
 - `GET /utilization-check?q=&usage_filter=all|over|under|issue|80_90|gt_90&vendor=&limit=200&offset=0` — Returns all matching radio links (over `>=70%`, `80%–90%`, `>90%`, under `<70%`, or reported issues) from `mw_utilization_records`, **vendor-wise `80_90` and `gt_90` breakdown counts**, plus matching `mw_high_utilization_records` rows.
+- `GET /protection-check?q=&status_filter=all|issue|working|mw_down&svlan=&limit=500&offset=0` — Dedicated read-only Protection Links & POP-to-POP Topology endpoint returning 1-click protection verdict (`ON_PROTECTION_OK`, `ON_PROTECTION_ISSUE`, `NOT_ON_PROTECTION`), 4-card KPI summary (`total_links`, `total_routes`, `active_issues`, `working_links`, `shared_links_count`), query/status-scoped `routes_list`, Excel-ordered `records` with multi-route convergence metadata (`routes_on_link`, `route_count_on_link`, `is_mw_issue`), and complete POP-to-POP hop chains in `topology_records`.
 - `GET /rsl-tracker?q=...` — Filterable 19-column RSL Tracker records.
 - `GET /high-utilization?q=...` — Filterable 20-column High Utilization records.
 - `GET /protection-tracker?q=...` — Filterable 16-column MW Protection records.

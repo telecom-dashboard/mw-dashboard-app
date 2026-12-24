@@ -31,9 +31,10 @@ Canonical engineering instructions for AI coding agents working on `telecom-dash
      3. `high_utilization` (`mw_high_utilization_records`, sheet `High Utilized Link` — **20 exact columns**)
      4. `weekly_utilization` (`mw_utilization_records`, sheet `MW Radio Link Utilization` — all links)
      5. `protection_tracker` (`mw_protection_tracker_records`, sheet `MW Protection Link Status` — **16 exact columns**, merged `SVLAN` forward-fill)
-   - **Site Issue Check vs. Utilization Check**:
+   - **Site Issue Check vs. Utilization Check vs. Protection Links**:
      - `/admin/site-issue-check` & `/client/site-issue-check`: Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links.
      - `/admin/utilization-check` & `/client/utilization-check`: Shows **all** links (`all`, `over`, `80_90`, `gt_90`, `under`, `issue`, `vendor`) with clickable KPI and Vendor-wise `80% – 90%` / `>90%` cards.
+     - `/admin/protection-links` & `/client/protection-links` (`ProtectionCheckPage.jsx`, `GET /api/site-issue-check/protection-check`): Read-only Protection Links & POP-to-POP Topology view. **ISIS peering and vendor-wise protection status cards are intentionally excluded.** Default view is **`POP-to-POP Topology`** (`ProtectionRouteSummaryTable.jsx` arrow-chained hop summary + `ProtectionTopologyView.jsx` `@xyflow/react` Smart Anchor-Centered Auto-Layout, draggable nodes, `Reset Layout`, `Compact Labels` toggle, and query/status-scoped route dropdown); second view is **`By Link ID (Excel Table)`** (`ProtectionTrackerTable.jsx`, 16 columns in Excel hop order with merged `SVLAN` `rowSpan`).
    - **Microwave Link Budgets (`/admin/microwave-link-budgets`)**: Excel import **upserts by `LinkID`** (overwrites matching rows, preserves omitted rows).
    - **Removed**: Standalone `/admin/topology` placeholder page and legacy AWS `deploy.sh`/`start.sh` scripts. Do not reintroduce them.
    - **Emails**: Pydantic `EmailStr` rejects `.local` domains; always use `.com` emails (e.g., `admin@telecom.com`).
