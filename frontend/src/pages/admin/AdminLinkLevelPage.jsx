@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controls, ReactFlow } from "@xyflow/react";
+import { Eye, EyeOff, Loader2, Search } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import "@xyflow/react/dist/style.css";
 
@@ -45,58 +46,89 @@ function getCachedBuiltFlow(rows) {
   return nextFlow;
 }
 
-function SearchCard({
+function TopSearchBar({
   searchInput,
   setSearchInput,
-  handleSearchEnter,
+  handleSearchSubmit,
   handleClear,
   findError,
   searching,
-  onHide,
+  showLegendCard,
+  onToggleLegend,
 }) {
   return (
-    <div className="absolute right-3 top-3 z-30 w-[220px] border border-slate-200 bg-white/95 p-2 shadow-sm">
-      <div className="mb-1.5 flex items-center justify-between">
-        <div className="text-[11px] font-semibold text-slate-700">Search</div>
-        <div className="flex items-center gap-1.5">
-          {searching && (
-            <div className="flex items-center gap-1 text-[9px] text-sky-600">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-sky-200 border-t-blue-600" />
-            </div>
+    <div className="z-30 shrink-0 border-b border-slate-200 bg-white px-4 py-3 shadow-xs">
+      <form
+        onSubmit={handleSearchSubmit}
+        className="mx-auto flex w-full max-w-7xl flex-col gap-2.5 sm:flex-row sm:items-center"
+      >
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, MAW2708)..."
+            className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
+          />
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="submit"
+            disabled={searching}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {searching ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Searching...
+              </>
+            ) : (
+              <>
+                <Search className="h-4 w-4" />
+                Search
+              </>
+            )}
+          </button>
+
+          {searchInput && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50"
+            >
+              Clear
+            </button>
           )}
+
           <button
             type="button"
-            onClick={onHide}
-            className="border border-slate-300 px-1.5 py-0.5 text-[9px] font-medium text-slate-600 hover:bg-slate-50"
+            onClick={onToggleLegend}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+              showLegendCard
+                ? "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+            }`}
+            title={showLegendCard ? "Hide Legend window" : "Show Legend window"}
           >
-            Hide
+            {showLegendCard ? (
+              <>
+                <EyeOff className="h-4 w-4" />
+                Hide Legend
+              </>
+            ) : (
+              <>
+                <Eye className="h-4 w-4" />
+                Show Legend
+              </>
+            )}
           </button>
         </div>
-      </div>
-
-      <div className="relative">
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          onKeyDown={handleSearchEnter}
-          placeholder="Site ID / POP / Link ID"
-          className="h-8 w-full border border-slate-300 bg-white pl-2 pr-12 text-[11px] text-slate-700 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-        />
-
-        {searchInput && (
-          <button
-            type="button"
-            onClick={handleClear}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 px-1 text-[9px] font-medium text-slate-500 hover:text-rose-500"
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      </form>
 
       {findError && (
-        <div className="mt-1.5 border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] text-amber-700">
+        <div className="mx-auto mt-2 w-full max-w-7xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
           {findError}
         </div>
       )}
@@ -106,13 +138,13 @@ function SearchCard({
 
 function LegendBox({ onHide }) {
   return (
-    <div className="absolute right-3 top-[86px] z-20 w-[220px] border border-slate-200 bg-white/95 p-2 shadow-sm">
+    <div className="absolute right-3 top-3 z-20 w-[220px] rounded-xl border border-slate-200 bg-white/95 p-2.5 shadow-md backdrop-blur-sm">
       <div className="mb-1.5 flex items-center justify-between">
         <div className="text-[11px] font-semibold text-slate-700">Legend</div>
         <button
           type="button"
           onClick={onHide}
-          className="border border-slate-300 px-1.5 py-0.5 text-[9px] font-medium text-slate-600 hover:bg-slate-50"
+          className="rounded border border-slate-300 px-1.5 py-0.5 text-[9px] font-medium text-slate-600 hover:bg-slate-50"
         >
           Hide
         </button>
@@ -187,41 +219,6 @@ function LegendBox({ onHide }) {
           Highlighted path shows selected route to POP
         </div>
       </div>
-    </div>
-  );
-}
-
-function PanelToggles({
-  showSearchCard,
-  showLegendCard,
-  onShowSearch,
-  onShowLegend,
-}) {
-  if (showSearchCard && showLegendCard) {
-    return null;
-  }
-
-  return (
-    <div className="absolute right-3 top-3 z-30 flex items-center gap-2">
-      {!showSearchCard && (
-        <button
-          type="button"
-          onClick={onShowSearch}
-          className="border border-slate-300 bg-white/95 px-2 py-1 text-[10px] font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-        >
-          Show Search
-        </button>
-      )}
-
-      {!showLegendCard && (
-        <button
-          type="button"
-          onClick={onShowLegend}
-          className="border border-slate-300 bg-white/95 px-2 py-1 text-[10px] font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-        >
-          Show Legend
-        </button>
-      )}
     </div>
   );
 }
@@ -835,8 +832,7 @@ export default function AdminLinkLevelPage() {
   const [ipInfoLoading, setIpInfoLoading] = useState(false);
   const [ipInfoError, setIpInfoError] = useState("");
   const [ipInfoData, setIpInfoData] = useState(null);
-  const [showSearchCard, setShowSearchCard] = useState(true);
-  const [showLegendCard, setShowLegendCard] = useState(true);
+  const [showLegendCard, setShowLegendCard] = useState(false);
   const [traceLoading, setTraceLoading] = useState(false);
   const [traceError, setTraceError] = useState("");
   const [traceSummary, setTraceSummary] = useState(null);
@@ -1264,11 +1260,10 @@ export default function AdminLinkLevelPage() {
     }
   }, [searchInput, searchableNodes, searchableEdges, nodesById, focusNode, centerNodeInView]);
 
-  const handleSearchEnter = useCallback(
+  const handleSearchSubmit = useCallback(
     (e) => {
-      if (e.key === "Enter") {
-        focusNodeBySearch();
-      }
+      e.preventDefault();
+      focusNodeBySearch();
     },
     [focusNodeBySearch]
   );
@@ -1367,8 +1362,22 @@ export default function AdminLinkLevelPage() {
   }, [setViewport]);
 
   return (
-    <div className="h-[calc(100vh-64px)] w-full overflow-hidden bg-slate-50">
-      <div className="relative h-full w-full">
+    <div className="flex h-[calc(100vh-64px)] w-full flex-col overflow-hidden bg-slate-50">
+      <TopSearchBar
+        searchInput={searchInput}
+        setSearchInput={(value) => {
+          setSearchInput(value);
+          if (findError) setFindError("");
+        }}
+        handleSearchSubmit={handleSearchSubmit}
+        handleClear={handleClear}
+        findError={findError}
+        searching={searching}
+        showLegendCard={showLegendCard}
+        onToggleLegend={() => setShowLegendCard((prev) => !prev)}
+      />
+
+      <div className="relative min-h-0 flex-1 w-full">
         <TracePathResultCard
           loading={traceLoading}
           error={traceError}
@@ -1387,28 +1396,6 @@ export default function AdminLinkLevelPage() {
           }}
           onClear={handleClearTrace}
         />
-
-        <PanelToggles
-          showSearchCard={showSearchCard}
-          showLegendCard={showLegendCard}
-          onShowSearch={() => setShowSearchCard(true)}
-          onShowLegend={() => setShowLegendCard(true)}
-        />
-
-        {showSearchCard && (
-          <SearchCard
-            searchInput={searchInput}
-            setSearchInput={(value) => {
-              setSearchInput(value);
-              if (findError) setFindError("");
-            }}
-            handleSearchEnter={handleSearchEnter}
-            handleClear={handleClear}
-            findError={findError}
-            searching={searching}
-            onHide={() => setShowSearchCard(false)}
-          />
-        )}
 
         {showLegendCard && <LegendBox onHide={() => setShowLegendCard(false)} />}
 
