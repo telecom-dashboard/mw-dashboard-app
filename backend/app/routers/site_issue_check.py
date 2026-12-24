@@ -389,6 +389,220 @@ def list_protection_tracker_records(
     }
 
 
+@router.get("/protection-check")
+def check_protection_links(
+    q: str | None = Query(default=None, max_length=120),
+    status_filter: str = Query(
+        default="all",
+        pattern="^(all|issue|working|mw_down|isis_down)$",
+    ),
+    vendor: str | None = Query(default=None, max_length=100),
+    svlan: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=500, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    """
+    Dedicated Protection Links Check endpoint:
+    Lets Admin and Client engineers check in 1 click whether a Link ID or Site ID
+    is on a MW Protection Path, with KPI summary, vendor breakdown, SVLAN hop counts,
+    and default ordering by Link ID (active issues first).
+    """
+    del current_user
+
+    base_q = db.query(MwProtectionTrackerRecord)
+    query_clean = q.strip() if q and q.strip() else ""
+
+    if query_clean:
+        normalized = query_clean.upper()
+        token_like = f"% {normalized} %"
+        raw_like = f"%{query_clean}%"
+        base_q = base_q.filter(
+            or_(
+                MwProtectionTrackerRecord.searchable_sites.ilike(token_like),
+                MwProtectionTrackerRecord.svlan.ilike(raw_like),
+                MwProtectionTrackerRecord.pop_to_pop_paths.ilike(raw_like),
+                MwProtectionTrackerRecord.point_to_point_peering.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_link_ab.ilike(raw_like),
+                MwProtectionTrackerRecord.unique_link_id.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_vendor.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_link_status.ilike(raw_like),
+                MwProtectionTrackerRecord.isis_protocol_status.ilike(raw_like),
+                MwProtectionTrackerRecord.owner.ilike(raw_like),
+                MwProtectionTrackerRecord.rca.ilike(raw_like),
+                MwProtectionTrackerRecord.mw_remark.ilike(raw_like),
+                MwProtectionTrackerRecord.ip_mw_remark.ilike(raw_like),
+            )
+        )
+
+    mw_status_lower = func.lower(
+        func.coalesce(func.trim(MwProtectionTrackerRecord.mw_link_status), "")
+    )
+    isis_status_lower = func.lower(
+        func.coalesce(func.trim(MwProtectionTrackerRecord.isis_protocol_status), "")
+    )
+
+    mw_down_cond = or_(
+        mw_status_lower.like("%down%"),
+        mw_status_lower.like("%partial%"),
+        and_(mw_status_lower != "", mw_status_lower != "working"),
+    )
+    isis_down_cond = isis_status_lower.like("%down%")
+
+    total_links = base_q.count()
+    active_issues = base_q.filter(
+        MwProtectionTrackerRecord.is_active_issue.is_(True)
+    ).count()
+    working_links = max(0, total_links - active_issues)
+    mw_down_or_partial = base_q.filter(mw_down_cond).count()
+    isis_down = base_q.filter(isis_down_cond).count()
+    total_svlans = (
+        base_q.with_entities(
+            func.count(
+                func.distinct(
+                    func.nullif(func.trim(MwProtectionTrackerRecord.svlan), "")
+                )
+            )
+        ).scalar()
+        or 0
+    )
+
+    svlan_count_rows = (
+        db.query(
+            func.trim(MwProtectionTrackerRecord.svlan).label("svlan"),
+            func.count(MwProtectionTrackerRecord.id).label("hops"),
+        )
+        .filter(
+            MwProtectionTrackerRecord.svlan.isnot(None),
+            func.trim(MwProtectionTrackerRecord.svlan) != "",
+        )
+        .group_by(func.trim(MwProtectionTrackerRecord.svlan))
+        .all()
+    )
+    svlan_hop_counts = {
+        row.svlan: int(row.hops or 0) for row in svlan_count_rows if row.svlan
+    }
+
+    vendor_expr = func.coalesce(
+        func.nullif(func.trim(MwProtectionTrackerRecord.mw_vendor), ""),
+        "Unknown",
+    )
+    vendor_rows = (
+        base_q.with_entities(
+            vendor_expr.label("vendor"),
+            func.count(MwProtectionTrackerRecord.id).label("total_links"),
+            func.sum(
+                case(
+                    (MwProtectionTrackerRecord.is_active_issue.is_(True), 1),
+                    else_=0,
+                )
+            ).label("active_issues"),
+        )
+        .group_by(vendor_expr)
+        .all()
+    )
+    vendor_breakdown = [
+        {
+            "vendor": row.vendor,
+            "total_links": int(row.total_links or 0),
+            "active_issues": int(row.active_issues or 0),
+            "working_links": max(
+                0, int(row.total_links or 0) - int(row.active_issues or 0)
+            ),
+        }
+        for row in vendor_rows
+    ]
+    vendor_breakdown.sort(
+        key=lambda item: (-item["active_issues"], -item["total_links"], item["vendor"])
+    )
+
+    vendor_clean = vendor.strip() if vendor and vendor.strip() else ""
+    svlan_clean = svlan.strip() if svlan and svlan.strip() else ""
+
+    filtered_q = base_q
+    if vendor_clean:
+        if vendor_clean.lower() == "unknown":
+            filtered_q = filtered_q.filter(
+                or_(
+                    MwProtectionTrackerRecord.mw_vendor.is_(None),
+                    func.trim(MwProtectionTrackerRecord.mw_vendor) == "",
+                )
+            )
+        else:
+            filtered_q = filtered_q.filter(
+                func.lower(func.trim(MwProtectionTrackerRecord.mw_vendor))
+                == vendor_clean.lower()
+            )
+
+    if svlan_clean:
+        filtered_q = filtered_q.filter(
+            func.lower(func.trim(MwProtectionTrackerRecord.svlan))
+            == svlan_clean.lower()
+        )
+
+    if status_filter == "issue":
+        filtered_q = filtered_q.filter(
+            MwProtectionTrackerRecord.is_active_issue.is_(True)
+        )
+    elif status_filter == "working":
+        filtered_q = filtered_q.filter(
+            MwProtectionTrackerRecord.is_active_issue.is_(False)
+        )
+    elif status_filter == "mw_down":
+        filtered_q = filtered_q.filter(mw_down_cond)
+    elif status_filter == "isis_down":
+        filtered_q = filtered_q.filter(isis_down_cond)
+
+    filtered_total = filtered_q.count()
+    link_sort_key = func.lower(
+        func.coalesce(
+            func.nullif(func.trim(MwProtectionTrackerRecord.mw_link_ab), ""),
+            func.nullif(func.trim(MwProtectionTrackerRecord.unique_link_id), ""),
+            "",
+        )
+    )
+    rows = (
+        filtered_q.order_by(
+            desc(MwProtectionTrackerRecord.is_active_issue),
+            link_sort_key.asc(),
+            MwProtectionTrackerRecord.id.asc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    verdict = None
+    if query_clean:
+        if total_links == 0:
+            verdict = "NOT_ON_PROTECTION"
+        elif active_issues > 0:
+            verdict = "ON_PROTECTION_ISSUE"
+        else:
+            verdict = "ON_PROTECTION_OK"
+
+    return {
+        "query": query_clean,
+        "status_filter": status_filter,
+        "vendor": vendor_clean,
+        "svlan": svlan_clean,
+        "verdict": verdict,
+        "summary": {
+            "total_links": total_links,
+            "total_svlans": int(total_svlans),
+            "active_issues": active_issues,
+            "working_links": working_links,
+            "mw_down_or_partial": mw_down_or_partial,
+            "isis_down": isis_down,
+            "filtered_total": filtered_total,
+        },
+        "vendor_breakdown": vendor_breakdown,
+        "svlan_hop_counts": svlan_hop_counts,
+        "records": [_serialize_protection(r) for r in rows],
+    }
+
+
 @router.get("/utilization-check")
 def check_all_link_utilization(
     q: str | None = Query(default=None, max_length=120),

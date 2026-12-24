@@ -67,6 +67,34 @@ export async function fetchProtectionTrackerRecords(q = "", limit = 500) {
   return data;
 }
 
+export async function fetchProtectionCheck({
+  q = "",
+  statusFilter = "all",
+  vendor = "",
+  svlan = "",
+  limit = 500,
+  offset = 0,
+} = {}) {
+  const params = {
+    status_filter: statusFilter,
+    limit,
+    offset,
+  };
+  if (q && q.trim()) {
+    params.q = q.trim();
+  }
+  if (vendor && vendor.trim()) {
+    params.vendor = vendor.trim();
+  }
+  if (svlan && svlan.trim()) {
+    params.svlan = svlan.trim();
+  }
+  const { data } = await api.get("/site-issue-check/protection-check", {
+    params,
+  });
+  return data;
+}
+
 export async function uploadTrackerExcel(trackerType, file) {
   const formData = new FormData();
   formData.append("file", file);

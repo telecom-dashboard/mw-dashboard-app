@@ -149,6 +149,27 @@ function ClientTopNav() {
                 />
               </button>
 
+              <button
+                type="button"
+                onClick={() => goTo("/client/protection-links")}
+                className={[
+                  "relative inline-flex h-8 items-center text-sm font-semibold transition",
+                  location.pathname === "/client/protection-links"
+                    ? "text-sky-800"
+                    : "text-slate-700 hover:text-sky-800",
+                ].join(" ")}
+              >
+                <span className="truncate">Protection Links</span>
+                <span
+                  className={[
+                    "absolute inset-x-0 -bottom-2 h-0.5 rounded-full transition",
+                    location.pathname === "/client/protection-links"
+                      ? "bg-sky-600"
+                      : "bg-transparent",
+                  ].join(" ")}
+                />
+              </button>
+
               {hybridNavItems.map((item) => {
                 const isActive = location.pathname === item.path;
 
