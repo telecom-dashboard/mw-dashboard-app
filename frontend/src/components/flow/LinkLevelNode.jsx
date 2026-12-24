@@ -226,74 +226,124 @@ function LinkLevelNode({ data, selected }) {
       </div>
 
       <div
-        className={`rounded-b-[5px] px-1.5 py-1.5 text-[9px] leading-tight ${styles.bodyClass}`}
+        className={`rounded-b-[5px] text-[9px] leading-tight ${styles.bodyClass}`}
       >
         {!data.isPop ? (
-          <>
-            {isRslMode && (
-              <div className="mb-1.5 border-b border-slate-100 pb-1.5">
-                <div className="text-center font-medium">
-                  Capacity: {data.capacityText || "-"}
+          isRslMode ? (
+            <>
+              <div className="px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2 text-[8.5px]">
+                  <span className="font-medium text-slate-400">Cap</span>
+                  <span className="font-semibold text-slate-800">
+                    {data.capacityText || "-"}
+                  </span>
                 </div>
-                <div className="mt-1 border-t border-slate-100 pt-1 text-[8px]">
-                  <div className="text-center">
-                    <span className="font-medium text-slate-700">TX Power:</span>{" "}
-                    {showValue(data.txPowerS1)}
+                <div className="mt-1 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-1 text-[8px]">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-medium text-slate-400">TX</span>
+                    <span className="font-semibold text-slate-800">
+                      {showValue(data.txPowerS1)}
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-center">
-                    <span className="font-medium text-slate-700">ATPC:</span>{" "}
-                    {showValue(data.atpcS1)}
+                  <div className="flex items-center justify-between gap-1 border-l border-slate-100 pl-1.5">
+                    <span className="font-medium text-slate-400">ATPC</span>
+                    <span className="font-semibold text-slate-800">
+                      {showValue(data.atpcS1)}
+                    </span>
                   </div>
                 </div>
               </div>
-            )}
 
-            <div className="grid grid-cols-2 gap-1">
-              <button
-                type="button"
-                onClick={handlePingClick}
-                className="rounded-sm border border-sky-300 bg-sky-50 px-1.5 py-1 text-[8px] font-medium text-sky-700 transition hover:bg-sky-100"
-              >
-                Ping
-              </button>
-              <button
-                type="button"
-                onClick={handleTraceClick}
-                title="Trace POP -> Site path to find break point"
-                className="rounded-sm border border-rose-300 bg-rose-50 px-1.5 py-1 text-[8px] font-semibold text-rose-700 transition hover:bg-rose-100"
-              >
-                Trace
-              </button>
-              <button
-                type="button"
-                onClick={handleLoginClick}
-                disabled={!hasLoginUrl}
-                title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
-                className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
-                  hasLoginUrl
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                    : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
-                }`}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                onClick={handleDetailClick}
-                disabled={!hasLinkDetail}
-                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
-                className={`rounded-sm border px-1.5 py-1 text-[8px] font-semibold transition ${
-                  hasLinkDetail
-                    ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                    : "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
-                }`}
-              >
-                Detail
-              </button>
-            </div>
-          </>
+              <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/70">
+                <button
+                  type="button"
+                  onClick={handleDetailClick}
+                  disabled={!hasLinkDetail}
+                  title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                  className={`py-1 text-[8px] font-semibold transition ${
+                    hasLinkDetail
+                      ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                      : "cursor-not-allowed text-slate-300"
+                  }`}
+                >
+                  Detail
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTraceClick}
+                  title="Trace POP -> Site path to find break point"
+                  className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
+                >
+                  Trace
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoginClick}
+                  disabled={!hasLoginUrl}
+                  title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+                  className={`py-1 text-[8px] font-semibold transition ${
+                    hasLoginUrl
+                      ? "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                      : "cursor-not-allowed text-slate-300"
+                  }`}
+                >
+                  Login
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="px-1.5 pb-1 pt-1.5">
+                <button
+                  type="button"
+                  onClick={handleTraceClick}
+                  title="Trace POP -> Site path to find break point"
+                  className="w-full rounded bg-rose-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-rose-700"
+                >
+                  Trace Path
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/60">
+                <button
+                  type="button"
+                  onClick={handlePingClick}
+                  title="Ping this node IP"
+                  className="py-1 text-[8px] font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
+                >
+                  Ping
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoginClick}
+                  disabled={!hasLoginUrl}
+                  title={hasLoginUrl ? "Open NE Web Login" : "No login URL configured"}
+                  className={`py-1 text-[8px] font-medium transition ${
+                    hasLoginUrl
+                      ? "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
+                      : "cursor-not-allowed text-slate-300"
+                  }`}
+                >
+                  Login
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDetailClick}
+                  disabled={!hasLinkDetail}
+                  title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                  className={`py-1 text-[8px] font-medium transition ${
+                    hasLinkDetail
+                      ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                      : "cursor-not-allowed text-slate-300"
+                  }`}
+                >
+                  Detail
+                </button>
+              </div>
+            </>
+          )
         ) : (
-          <div className="text-center">{data.capacityText || ""}</div>
+          <div className="px-2 py-1 text-center">{data.capacityText || ""}</div>
         )}
       </div>
 

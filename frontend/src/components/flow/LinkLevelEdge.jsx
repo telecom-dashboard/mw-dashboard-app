@@ -105,8 +105,8 @@ function LinkLevelEdge({
             }}
           >
             <div>
-              <span className="font-medium text-slate-400">Designed RSL:</span>{" "}
-              {rslS1}
+              <span className="font-medium text-slate-400">RSL:</span>{" "}
+              <span className="font-semibold text-slate-700">{rslS1}</span>
             </div>
           </div>
         </EdgeLabelRenderer>

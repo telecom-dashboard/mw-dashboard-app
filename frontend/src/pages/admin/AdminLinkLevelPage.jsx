@@ -53,6 +53,8 @@ function TopSearchBar({
   handleClear,
   findError,
   searching,
+  autoTraceOnSearch,
+  onToggleAutoTrace,
   viewMode,
   onChangeViewMode,
   showLegendCard,
@@ -70,7 +72,7 @@ function TopSearchBar({
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, MAW2708)..."
+            placeholder="Search Site ID, POP, or Link ID (e.g. MAW2242, SAW0316)..."
             className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2 pl-10 pr-4 text-sm font-medium text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-200"
           />
         </div>
@@ -89,7 +91,7 @@ function TopSearchBar({
             ) : (
               <>
                 <Search className="h-4 w-4" />
-                Search
+                {autoTraceOnSearch ? "Search & Trace" : "Search"}
               </>
             )}
           </button>
@@ -104,6 +106,24 @@ function TopSearchBar({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={onToggleAutoTrace}
+            title="Automatically run 1-Click Path Trace when searching a site"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              autoTraceOnSearch
+                ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                autoTraceOnSearch ? "bg-rose-600" : "bg-slate-300"
+              }`}
+            />
+            Auto-Trace
+          </button>
+
           <div
             className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
             role="group"
@@ -112,7 +132,7 @@ function TopSearchBar({
             <button
               type="button"
               onClick={() => onChangeViewMode("tx")}
-              title="Simple view for Shifting Engineers (Ping, Trace, Login, Detail)"
+              title="Simple view for Shifting Engineers (Trace Path hero + Ping/Login/Detail)"
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 viewMode === "tx"
                   ? "bg-sky-600 text-white shadow-xs"
@@ -124,7 +144,7 @@ function TopSearchBar({
             <button
               type="button"
               onClick={() => onChangeViewMode("rsl")}
-              title="RF / RSL view (Shows Designed RSL, Capacity, TX Power, ATPC)"
+              title="RF / RSL view (Shows RSL, Capacity, TX Power, ATPC)"
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 viewMode === "rsl"
                   ? "bg-sky-600 text-white shadow-xs"
@@ -866,6 +886,7 @@ export default function AdminLinkLevelPage() {
   const [ipInfoError, setIpInfoError] = useState("");
   const [ipInfoData, setIpInfoData] = useState(null);
   const [viewMode, setViewMode] = useState("tx");
+  const [autoTraceOnSearch, setAutoTraceOnSearch] = useState(true);
   const [showLegendCard, setShowLegendCard] = useState(false);
   const [traceLoading, setTraceLoading] = useState(false);
   const [traceError, setTraceError] = useState("");
@@ -1323,10 +1344,23 @@ export default function AdminLinkLevelPage() {
 
       focusNode(foundNode.id);
       centerNodeInView(foundNode.id, 180);
+
+      if (autoTraceOnSearch && !foundNode.data?.isPop) {
+        handleTracePath(foundNode);
+      }
     } finally {
       setSearching(false);
     }
-  }, [searchInput, searchableNodes, searchableEdges, nodesById, focusNode, centerNodeInView]);
+  }, [
+    searchInput,
+    searchableNodes,
+    searchableEdges,
+    nodesById,
+    focusNode,
+    centerNodeInView,
+    autoTraceOnSearch,
+    handleTracePath,
+  ]);
 
   const handleSearchSubmit = useCallback(
     (e) => {
@@ -1419,6 +1453,8 @@ export default function AdminLinkLevelPage() {
         handleClear={handleClear}
         findError={findError}
         searching={searching}
+        autoTraceOnSearch={autoTraceOnSearch}
+        onToggleAutoTrace={() => setAutoTraceOnSearch((prev) => !prev)}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
         showLegendCard={showLegendCard}
