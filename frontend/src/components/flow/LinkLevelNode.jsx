@@ -222,14 +222,24 @@ function LinkLevelNode({ data, selected }) {
     }
   };
 
+  const isHighlighted = Boolean(selected || data?.isSelected);
+
   return (
     <div
       className={[
         "relative inline-block min-w-[138px] max-w-[190px] rounded-md border bg-white transition dark:bg-slate-900",
         styles.boxClass,
-        selected ? "!border-red-600 ring-2 ring-red-500 dark:!border-rose-400 dark:ring-rose-500/80" : "",
+        isHighlighted
+          ? "!border-violet-600 ring-4 ring-violet-400/55 shadow-[0_0_18px_rgba(139,92,246,0.4)] dark:!border-violet-400 dark:ring-violet-500/50 dark:shadow-[0_0_22px_rgba(167,139,250,0.45)]"
+          : "",
       ].join(" ")}
     >
+      {isHighlighted && (
+        <span className="pointer-events-none absolute -left-2 -top-2.5 z-20 rounded-full bg-violet-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wider text-white shadow-sm dark:bg-violet-500">
+          MATCH
+        </span>
+      )}
+
       <TraceStatusCornerBadge
         status={data.traceStatus}
         avgMs={data.traceAvgMs}

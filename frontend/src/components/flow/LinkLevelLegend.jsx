@@ -85,8 +85,14 @@ export default function LinkLevelLegend({ onHide }) {
           </div>
         </div>
 
-        <div className="border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-          Highlighted path shows selected route to POP
+        <div className="space-y-1 border border-slate-200 bg-slate-50 px-2 py-1.5 text-[9px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          <div className="flex items-center gap-1.5">
+            <span className="inline-block rounded-full bg-violet-600 px-1.5 py-0.5 text-[7px] font-extrabold tracking-wider text-white dark:bg-violet-500">
+              MATCH
+            </span>
+            <span>Selected / searched site</span>
+          </div>
+          <div>Highlighted path shows selected route to POP</div>
         </div>
       </div>
     </div>
