@@ -135,25 +135,25 @@ export default function ProtectionRouteSummaryTable({
   const qUpper = (highlightQuery || "").trim().toUpperCase();
 
   return (
-    <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+    <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800/80">
         <div className="flex items-center gap-2">
-          <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
+          <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-800 dark:text-slate-100">
             POP-to-POP Route Hop Summary
           </h3>
-          <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+          <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800 dark:bg-sky-950/80 dark:text-sky-300">
             {routes.length} {routes.length === 1 ? "route" : "routes"}
           </span>
         </div>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
           Click any route row to isolate it in the topology below
         </span>
       </div>
 
       <div className="max-h-72 overflow-auto">
-        <table className="w-full min-w-[720px] divide-y divide-slate-200 text-left text-xs">
-          <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700">
-            <tr className="divide-x divide-slate-200">
+        <table className="w-full min-w-[720px] divide-y divide-slate-200 text-left text-xs dark:divide-slate-700">
+          <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <tr className="divide-x divide-slate-200 dark:divide-slate-700">
               <th className="w-24 whitespace-nowrap px-3 py-2 font-bold">
                 SVLAN
               </th>
@@ -166,7 +166,7 @@ export default function ProtectionRouteSummaryTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 bg-white">
+          <tbody className="divide-y divide-slate-200 bg-white dark:divide-slate-800 dark:bg-slate-900">
             {routes.map((route) => {
               const isSelected =
                 Boolean(selectedSvlan) &&
@@ -179,27 +179,27 @@ export default function ProtectionRouteSummaryTable({
                     if (!onSelectSvlan || route.svlan === "-") return;
                     onSelectSvlan(isSelected ? "" : route.svlan);
                   }}
-                  className={`cursor-pointer divide-x divide-slate-200 transition ${
+                  className={`cursor-pointer divide-x divide-slate-200 transition dark:divide-slate-800 ${
                     isSelected
-                      ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300"
+                      ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/60 dark:ring-sky-500/60"
                       : route.issueCount > 0
-                        ? "bg-rose-50/30 hover:bg-rose-50/70"
-                        : "hover:bg-slate-50"
+                        ? "bg-rose-50/30 hover:bg-rose-50/70 dark:bg-rose-950/30 dark:hover:bg-rose-950/50"
+                        : "hover:bg-slate-50 dark:hover:bg-slate-800/70"
                   }`}
                 >
-                  <td className="whitespace-nowrap px-3 py-2.5 font-mono font-bold text-slate-900">
+                  <td className="whitespace-nowrap px-3 py-2.5 font-mono font-bold text-slate-900 dark:text-slate-100">
                     <span
                       className={`inline-block rounded-md px-2 py-0.5 ${
                         isSelected
                           ? "bg-sky-600 text-white"
-                          : "bg-slate-100 text-slate-800"
+                          : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
                       }`}
                     >
                       {route.svlan}
                     </span>
                   </td>
 
-                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-indigo-950">
+                  <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-indigo-950 dark:text-indigo-200">
                     {route.popPath}
                   </td>
 
@@ -211,7 +211,7 @@ export default function ProtectionRouteSummaryTable({
                           className="inline-flex flex-wrap items-center gap-1"
                         >
                           {segIdx > 0 && (
-                            <span className="mx-1.5 text-[11px] font-bold text-slate-400">
+                            <span className="mx-1.5 text-[11px] font-bold text-slate-400 dark:text-slate-500">
                               |
                             </span>
                           )}
@@ -232,9 +232,9 @@ export default function ProtectionRouteSummaryTable({
                                 <span
                                   className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
                                     isMatch
-                                      ? "bg-violet-600 text-white ring-2 ring-violet-300 shadow-xs dark:ring-violet-400"
+                                      ? "bg-violet-600 text-white ring-2 ring-violet-300 shadow-xs dark:bg-violet-500 dark:ring-violet-400"
                                       : isPop
-                                        ? "bg-indigo-900 text-white"
+                                        ? "bg-indigo-900 text-white dark:bg-indigo-700"
                                         : "border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                                   }`}
                                 >
@@ -244,10 +244,10 @@ export default function ProtectionRouteSummaryTable({
                                   <ArrowRight
                                     className={`h-3.5 w-3.5 shrink-0 ${
                                       edgeStatus === "issue"
-                                        ? "text-rose-600"
+                                        ? "text-rose-600 dark:text-rose-400"
                                         : edgeStatus === "partial"
-                                          ? "text-amber-500"
-                                          : "text-emerald-600"
+                                          ? "text-amber-500 dark:text-amber-400"
+                                          : "text-emerald-600 dark:text-emerald-400"
                                     }`}
                                   />
                                 )}
@@ -261,17 +261,17 @@ export default function ProtectionRouteSummaryTable({
 
                   <td className="whitespace-nowrap px-3 py-2.5 text-center">
                     <div className="inline-flex flex-col items-center gap-1">
-                      <span className="text-[11px] font-bold text-slate-700">
+                      <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                         {route.hops.length}{" "}
                         {route.hops.length === 1 ? "hop" : "hops"}
                       </span>
                       {route.issueCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 dark:bg-rose-950/80 dark:text-rose-300">
                           <ShieldAlert className="h-3 w-3" />
                           {route.issueCount} Issue
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
                           <CheckCircle2 className="h-3 w-3" />
                           Working
                         </span>

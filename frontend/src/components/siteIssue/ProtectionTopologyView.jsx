@@ -189,9 +189,10 @@ export default function ProtectionTopologyView({
       buildProtectionTopologyGraph(
         topologyRecords,
         highlightQuery,
-        compactLabels
+        compactLabels,
+        isDark
       ),
-    [topologyRecords, highlightQuery, compactLabels]
+    [topologyRecords, highlightQuery, compactLabels, isDark]
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState(graph.nodes);

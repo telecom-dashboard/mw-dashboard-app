@@ -4,52 +4,64 @@ import { Handle, Position } from "@xyflow/react";
 function getNodeStyle(vendorKey, isPop) {
   if (isPop) {
     return {
-      headerClass: "bg-[#4472C4] text-white border-[#2F5597]",
-      bodyClass: "bg-white text-slate-600",
-      boxClass: "border-[#4472C4]",
+      headerClass:
+        "bg-[#4472C4] text-white border-[#2F5597] dark:bg-[#1E3A8A] dark:text-white dark:border-[#60A5FA]",
+      bodyClass: "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+      boxClass: "border-[#4472C4] dark:border-[#60A5FA]",
     };
   }
 
   switch (vendorKey) {
     case "NEC":
       return {
-        headerClass: "bg-[#C6E0B4] text-black border-[#8BC34A]",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-[#8BC34A]",
+        headerClass:
+          "bg-[#C6E0B4] text-black border-[#8BC34A] dark:bg-[#166534] dark:text-[#DCFCE7] dark:border-[#4ADE80]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#8BC34A] dark:border-[#4ADE80]",
       };
     case "ZTE":
       return {
-        headerClass: "bg-[#D9E2F3] text-black border-[#8DB3E2]",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-[#8DB3E2]",
+        headerClass:
+          "bg-[#D9E2F3] text-black border-[#8DB3E2] dark:bg-[#0369A1] dark:text-[#E0F2FE] dark:border-[#38BDF8]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#8DB3E2] dark:border-[#38BDF8]",
       };
     case "ALU":
       return {
-        headerClass: "bg-[#FFF200] text-black border-[#E8B200]",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-[#E8B200]",
+        headerClass:
+          "bg-[#FFF200] text-black border-[#E8B200] dark:bg-[#EAB308] dark:text-[#0F172A] dark:border-[#FACC15]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#E8B200] dark:border-[#FACC15]",
       };
     case "SIAE":
       return {
-        headerClass: "bg-white text-black border-[#FF4D4F]",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-[#FF4D4F] border-dashed",
+        headerClass:
+          "bg-white text-black border-[#FF4D4F] dark:bg-[#450A0A] dark:text-[#FECACA] dark:border-[#F87171]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#FF4D4F] border-dashed dark:border-[#F87171]",
       };
     case "PLANNED":
       return {
-        headerClass: "bg-white text-black border-[#2F5597]",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-[#2F5597] border-dotted",
+        headerClass:
+          "bg-white text-black border-[#2F5597] dark:bg-[#172554] dark:text-[#DBEAFE] dark:border-[#818CF8]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#2F5597] border-dotted dark:border-[#818CF8]",
       };
     default:
       return {
-        headerClass: "bg-slate-100 text-black border-slate-300",
-        bodyClass: "bg-white text-slate-600",
-        boxClass: "border-slate-300",
+        headerClass:
+          "bg-slate-100 text-black border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-slate-300 dark:border-slate-600",
       };
   }
 }
-
 
 function showValue(value) {
   if (value === null || value === undefined || String(value).trim() === "") {
@@ -76,7 +88,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
     return (
       <span
         title="Checking ping..."
-        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-sky-600 shadow-md"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-sky-600 shadow-md dark:border-slate-900"
       >
         <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
       </span>
@@ -87,7 +99,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
     return (
       <span
         title={`BREAK POINT: ${statusLabel || "Unreachable"}`}
-        className="pointer-events-none absolute -right-2.5 -top-3 z-30 inline-flex items-center gap-0.5 rounded-full border-2 border-white bg-rose-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-rose-300"
+        className="pointer-events-none absolute -right-2.5 -top-3 z-30 inline-flex items-center gap-0.5 rounded-full border-2 border-white bg-rose-600 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-white shadow-md ring-2 ring-rose-300 dark:border-slate-900 dark:ring-rose-500/70"
       >
         <span aria-hidden="true">✕</span>
         <span>BREAK</span>
@@ -99,7 +111,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
     return (
       <span
         title={statusLabel || "Unreachable"}
-        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-[10px] font-extrabold text-white shadow-md"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-rose-600 text-[10px] font-extrabold text-white shadow-md dark:border-slate-900"
       >
         ✕
       </span>
@@ -110,7 +122,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
     return (
       <span
         title={statusLabel || "Reachable (Packet Loss)"}
-        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[10px] font-extrabold text-white shadow-md"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-amber-500 text-[10px] font-extrabold text-white shadow-md dark:border-slate-900"
       >
         !
       </span>
@@ -123,7 +135,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
         title={
           avgMs != null ? `Reachable (${avgMs}ms)` : statusLabel || "Reachable"
         }
-        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-extrabold text-white shadow-md"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-emerald-600 text-[10px] font-extrabold text-white shadow-md dark:border-slate-900"
       >
         ✓
       </span>
@@ -134,7 +146,7 @@ function TraceStatusCornerBadge({ status, avgMs, statusLabel }) {
     return (
       <span
         title="No Ping IP configured"
-        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-slate-400 text-[9px] font-bold text-white shadow-sm"
+        className="pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-slate-400 text-[9px] font-bold text-white shadow-sm dark:border-slate-900 dark:bg-slate-600"
       >
         ?
       </span>
@@ -213,9 +225,9 @@ function LinkLevelNode({ data, selected }) {
   return (
     <div
       className={[
-        "relative inline-block min-w-[138px] max-w-[190px] rounded-md border bg-white transition",
+        "relative inline-block min-w-[138px] max-w-[190px] rounded-md border bg-white transition dark:bg-slate-900",
         styles.boxClass,
-        selected ? "border-red-600 ring-2 ring-red-500" : "",
+        selected ? "!border-red-600 ring-2 ring-red-500 dark:!border-rose-400 dark:ring-rose-500/80" : "",
       ].join(" ")}
     >
       <TraceStatusCornerBadge
@@ -257,13 +269,13 @@ function LinkLevelNode({ data, selected }) {
               <div className="px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2 text-[8.5px]">
                   <span className="font-medium text-slate-400">IDUs</span>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
                     {siteIduCount || 0} IP{siteIduCount === 1 ? "" : "s"}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1 text-[8px]">
+                <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1 text-[8px] dark:border-slate-800">
                   <span className="font-medium text-slate-400">Links</span>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
                     {Array.isArray(data.siteIdus) ? data.siteIdus.length : 0}
                   </span>
                 </div>
@@ -272,20 +284,20 @@ function LinkLevelNode({ data, selected }) {
               <div className="px-2 py-1.5">
                 <div className="flex items-center justify-between gap-2 text-[8.5px]">
                   <span className="font-medium text-slate-400">Cap</span>
-                  <span className="font-semibold text-slate-800">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
                     {data.capacityText || "-"}
                   </span>
                 </div>
-                <div className="mt-1 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-1 text-[8px]">
+                <div className="mt-1 grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-1 text-[8px] dark:border-slate-800">
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-medium text-slate-400">TX</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {showValue(data.txPowerS1)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-1 border-l border-slate-100 pl-1.5">
+                  <div className="flex items-center justify-between gap-1 border-l border-slate-100 pl-1.5 dark:border-slate-800">
                     <span className="font-medium text-slate-400">ATPC</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
                       {showValue(data.atpcS1)}
                     </span>
                   </div>
@@ -293,16 +305,20 @@ function LinkLevelNode({ data, selected }) {
               </div>
             )}
 
-            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/70">
+            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/70 dark:divide-slate-700 dark:border-slate-800 dark:bg-slate-800/80">
               <button
                 type="button"
                 onClick={handleDetailClick}
                 disabled={!hasLinkDetail}
-                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                title={
+                  hasLinkDetail
+                    ? "Open Link Budget / Summary"
+                    : "No link detail available"
+                }
                 className={`py-1 text-[8px] font-semibold transition ${
                   hasLinkDetail
-                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
-                    : "cursor-not-allowed text-slate-300"
+                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-950/70 dark:hover:text-indigo-300"
+                    : "cursor-not-allowed text-slate-300 dark:text-slate-600"
                 }`}
               >
                 Detail
@@ -315,7 +331,7 @@ function LinkLevelNode({ data, selected }) {
                     ? "Trace all POP IDU IPs"
                     : "Trace POP -> Site path to find break point"
                 }
-                className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
+                className="py-1 text-[8px] font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-700 dark:text-slate-300 dark:hover:bg-sky-950/70 dark:hover:text-sky-300"
               >
                 Trace
               </button>
@@ -327,9 +343,9 @@ function LinkLevelNode({ data, selected }) {
                 className={`py-1 text-[8px] font-semibold transition ${
                   hasLoginUrl
                     ? hasMultiIdu
-                      ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100"
-                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-                    : "cursor-not-allowed text-slate-300"
+                      ? "bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70"
+                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-emerald-950/70 dark:hover:text-emerald-300"
+                    : "cursor-not-allowed text-slate-300 dark:text-slate-600"
                 }`}
               >
                 {loginLabel}
@@ -347,13 +363,13 @@ function LinkLevelNode({ data, selected }) {
                     ? "Trace all POP IDU IPs"
                     : "Trace POP -> Site path to find break point"
                 }
-                className="w-full rounded bg-sky-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-sky-700"
+                className="w-full rounded bg-sky-600 px-2 py-1 text-[9px] font-bold tracking-wide text-white shadow-xs transition hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400"
               >
                 Trace Path
               </button>
             </div>
 
-            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/60">
+            <div className="grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-100 bg-slate-50/60 dark:divide-slate-700 dark:border-slate-800 dark:bg-slate-800/80">
               <button
                 type="button"
                 onClick={handlePingClick}
@@ -362,7 +378,7 @@ function LinkLevelNode({ data, selected }) {
                     ? `Choose from ${siteIduCount} POP IDU IPs to ping`
                     : "Ping this node IP"
                 }
-                className="py-1 text-[8px] font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-700"
+                className="py-1 text-[8px] font-medium text-slate-600 transition hover:bg-sky-50 hover:text-sky-700 dark:text-slate-300 dark:hover:bg-sky-950/70 dark:hover:text-sky-300"
               >
                 Ping
               </button>
@@ -374,9 +390,9 @@ function LinkLevelNode({ data, selected }) {
                 className={`py-1 text-[8px] font-medium transition ${
                   hasLoginUrl
                     ? hasMultiIdu
-                      ? "bg-emerald-50/70 font-semibold text-emerald-800 hover:bg-emerald-100"
-                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-                    : "cursor-not-allowed text-slate-300"
+                      ? "bg-emerald-50/70 font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70"
+                      : "text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-emerald-950/70 dark:hover:text-emerald-300"
+                    : "cursor-not-allowed text-slate-300 dark:text-slate-600"
                 }`}
               >
                 {loginLabel}
@@ -385,11 +401,15 @@ function LinkLevelNode({ data, selected }) {
                 type="button"
                 onClick={handleDetailClick}
                 disabled={!hasLinkDetail}
-                title={hasLinkDetail ? "Open Link Budget / Summary" : "No link detail available"}
+                title={
+                  hasLinkDetail
+                    ? "Open Link Budget / Summary"
+                    : "No link detail available"
+                }
                 className={`py-1 text-[8px] font-medium transition ${
                   hasLinkDetail
-                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
-                    : "cursor-not-allowed text-slate-300"
+                    ? "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-indigo-950/70 dark:hover:text-indigo-300"
+                    : "cursor-not-allowed text-slate-300 dark:text-slate-600"
                 }`}
               >
                 Detail

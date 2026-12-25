@@ -22,13 +22,13 @@ export const HIGH_UTIL_COLUMNS = [
 ];
 
 function getUtilStatusBadge(status) {
-  if (!status) return "bg-slate-100 text-slate-600";
+  if (!status) return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
   const s = status.toLowerCase();
-  if (s.includes(">90")) return "bg-rose-100 text-rose-800";
-  if (s.includes("80-90")) return "bg-amber-100 text-amber-800";
-  if (s.includes("70-80")) return "bg-yellow-100 text-yellow-800";
-  if (s.includes("monitoring")) return "bg-sky-100 text-sky-800";
-  return "bg-slate-100 text-slate-700";
+  if (s.includes(">90")) return "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300";
+  if (s.includes("80-90")) return "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300";
+  if (s.includes("70-80")) return "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/80 dark:text-yellow-300";
+  if (s.includes("monitoring")) return "bg-sky-100 text-sky-800 dark:bg-sky-950/80 dark:text-sky-300";
+  return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 export default function HighUtilizationTable({
@@ -49,7 +49,7 @@ export default function HighUtilizationTable({
                 key={col.key}
                 className={`whitespace-nowrap px-3 py-2.5 font-semibold ${
                   idx === 0
-                    ? "sticky left-0 z-10 bg-slate-50 shadow-[1px_0_0_0_#e2e8f0]"
+                    ? "sticky left-0 z-10 bg-slate-50 shadow-[1px_0_0_0_#e2e8f0] dark:bg-slate-900 dark:shadow-[1px_0_0_0_#334155]"
                     : ""
                 }`}
               >
@@ -58,13 +58,13 @@ export default function HighUtilizationTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
           {records.map((row) => {
             const rowBg = row.has_reported_issue
-              ? "bg-rose-50/40"
+              ? "bg-rose-50/40 dark:bg-rose-950/30"
               : row.is_high_utilization
-              ? "bg-amber-50/30"
-              : "bg-white";
+              ? "bg-amber-50/30 dark:bg-amber-950/25"
+              : "bg-white dark:bg-slate-900";
 
             return (
               <tr key={row.id} className={rowBg}>
@@ -76,12 +76,12 @@ export default function HighUtilizationTable({
                     return (
                       <td
                         key={col.key}
-                        className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900 shadow-[1px_0_0_0_#e2e8f0] ${
+                        className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900 shadow-[1px_0_0_0_#e2e8f0] dark:text-slate-100 dark:shadow-[1px_0_0_0_#334155] ${
                           row.has_reported_issue
-                            ? "bg-rose-50"
+                            ? "bg-rose-50 dark:bg-rose-950/90"
                             : row.is_high_utilization
-                            ? "bg-amber-50"
-                            : "bg-white"
+                            ? "bg-amber-50 dark:bg-amber-950/90"
+                            : "bg-white dark:bg-slate-900"
                         }`}
                       >
                         {display}
@@ -110,8 +110,8 @@ export default function HighUtilizationTable({
                         <span
                           className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${
                             isNoIssue
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-rose-100 text-rose-800"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300"
+                              : "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"
                           }`}
                         >
                           {display}

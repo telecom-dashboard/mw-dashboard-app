@@ -43,11 +43,15 @@ export default function RslTrackerTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
           {records.map((row) => (
             <tr
               key={row.id}
-              className={row.is_active_issue ? "bg-rose-50/40" : "bg-white"}
+              className={
+                row.is_active_issue
+                  ? "bg-rose-50/40 dark:bg-rose-950/30"
+                  : "bg-white dark:bg-slate-900"
+              }
             >
               {RSL_COLUMNS.map((col) => {
                 const val = row[col.key];
@@ -58,7 +62,7 @@ export default function RslTrackerTable({
                   return (
                     <td
                       key={col.key}
-                      className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900"
+                      className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100"
                     >
                       {display}
                     </td>
@@ -71,8 +75,8 @@ export default function RslTrackerTable({
                       <span
                         className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${
                           row.is_active_issue
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"
+                            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                         }`}
                       >
                         {display}

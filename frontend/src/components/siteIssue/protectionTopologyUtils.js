@@ -56,47 +56,77 @@ export function buildOrderedRouteChain(hops, popToPop) {
   return chain;
 }
 
-export function getEdgeStyle(status, routeCount) {
+export function getEdgeStyle(status, routeCount, isDark = false) {
   const s = (status || "").trim().toLowerCase();
   const isShared = routeCount > 1;
   const strokeWidth = isShared ? 3.2 : 2.2;
 
   if (s === "working" || !s) {
-    return {
-      stroke: isShared ? "#0284c7" : "#10b981",
-      strokeWidth,
-      animated: false,
-      labelBg: isShared ? "#e0f2fe" : "#ecfdf5",
-      labelColor: isShared ? "#075985" : "#065f46",
-      borderColor: isShared ? "#7dd3fc" : "#a7f3d0",
-    };
+    return isDark
+      ? {
+          stroke: isShared ? "#38bdf8" : "#34d399",
+          strokeWidth,
+          animated: false,
+          labelBg: isShared ? "#0c4a6e" : "#064e3b",
+          labelColor: isShared ? "#e0f2fe" : "#d1fae5",
+          borderColor: isShared ? "#38bdf8" : "#34d399",
+        }
+      : {
+          stroke: isShared ? "#0284c7" : "#10b981",
+          strokeWidth,
+          animated: false,
+          labelBg: isShared ? "#e0f2fe" : "#ecfdf5",
+          labelColor: isShared ? "#075985" : "#065f46",
+          borderColor: isShared ? "#7dd3fc" : "#a7f3d0",
+        };
   }
   if (s.includes("partial")) {
-    return {
-      stroke: "#d97706",
-      strokeWidth: strokeWidth + 0.5,
-      strokeDasharray: "6 4",
-      animated: true,
-      labelBg: "#fef3c7",
-      labelColor: "#92400e",
-      borderColor: "#fcd34d",
-    };
+    return isDark
+      ? {
+          stroke: "#fbbf24",
+          strokeWidth: strokeWidth + 0.5,
+          strokeDasharray: "6 4",
+          animated: true,
+          labelBg: "#451a03",
+          labelColor: "#fef3c7",
+          borderColor: "#f59e0b",
+        }
+      : {
+          stroke: "#d97706",
+          strokeWidth: strokeWidth + 0.5,
+          strokeDasharray: "6 4",
+          animated: true,
+          labelBg: "#fef3c7",
+          labelColor: "#92400e",
+          borderColor: "#fcd34d",
+        };
   }
-  return {
-    stroke: "#e11d48",
-    strokeWidth: strokeWidth + 0.5,
-    strokeDasharray: "6 4",
-    animated: true,
-    labelBg: "#ffe4e6",
-    labelColor: "#9f1239",
-    borderColor: "#fda4af",
-  };
+  return isDark
+    ? {
+        stroke: "#fb7185",
+        strokeWidth: strokeWidth + 0.5,
+        strokeDasharray: "6 4",
+        animated: true,
+        labelBg: "#4c0519",
+        labelColor: "#ffe4e6",
+        borderColor: "#fb7185",
+      }
+    : {
+        stroke: "#e11d48",
+        strokeWidth: strokeWidth + 0.5,
+        strokeDasharray: "6 4",
+        animated: true,
+        labelBg: "#ffe4e6",
+        labelColor: "#9f1239",
+        borderColor: "#fda4af",
+      };
 }
 
 export function buildProtectionTopologyGraph(
   records,
   highlightQuery = "",
-  compactLabels = true
+  compactLabels = true,
+  isDark = false
 ) {
   const qUpper = (highlightQuery || "").trim().toUpperCase();
   const qLower = qUpper.toLowerCase();
@@ -472,11 +502,14 @@ export function buildProtectionTopologyGraph(
   const rfEdges = [];
   for (const edge of edgeMap.values()) {
     const routes = Array.from(edge.routesMap.values());
-    const styleMeta = getEdgeStyle(edge.mwLinkStatus, routes.length);
+    const styleMeta = getEdgeStyle(edge.mwLinkStatus, routes.length, isDark);
     const isHighlighted =
       Boolean(qLower) &&
       (edge.linkId.toLowerCase().includes(qLower) ||
         edge.uniqueLinkId.toLowerCase().includes(qLower));
+    const highlightStroke = isDark ? "#a78bfa" : "#7c3aed";
+    const highlightLabelBg = isDark ? "#3b0764" : "#ede9fe";
+    const highlightLabelColor = isDark ? "#f3e8ff" : "#5b21b6";
 
     const srcPos = nodePos.get(edge.source) || { x: 0, y: 0 };
     const tgtPos = nodePos.get(edge.target) || { x: 0, y: 0 };
@@ -505,25 +538,25 @@ export function buildProtectionTopologyGraph(
       animated: styleMeta.animated || isHighlighted,
       label: labelText || undefined,
       labelStyle: {
-        fill: isHighlighted ? "#5b21b6" : styleMeta.labelColor,
+        fill: isHighlighted ? highlightLabelColor : styleMeta.labelColor,
         fontSize: 10,
         fontWeight: 700,
       },
       labelBgStyle: {
-        fill: isHighlighted ? "#ede9fe" : styleMeta.labelBg,
-        stroke: isHighlighted ? "#7c3aed" : styleMeta.borderColor,
+        fill: isHighlighted ? highlightLabelBg : styleMeta.labelBg,
+        stroke: isHighlighted ? highlightStroke : styleMeta.borderColor,
         strokeWidth: 1,
       },
       labelBgPadding: [5, 2.5],
       labelBgBorderRadius: 6,
       style: {
-        stroke: isHighlighted ? "#7c3aed" : styleMeta.stroke,
+        stroke: isHighlighted ? highlightStroke : styleMeta.stroke,
         strokeWidth: isHighlighted ? 4 : styleMeta.strokeWidth,
         strokeDasharray: styleMeta.strokeDasharray,
       },
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: isHighlighted ? "#7c3aed" : styleMeta.stroke,
+        color: isHighlighted ? highlightStroke : styleMeta.stroke,
         width: 14,
         height: 14,
       },

@@ -18,17 +18,17 @@ function getUsageBadge(row) {
     if (pct !== null && pct !== undefined && Number(pct) >= 90) {
       return {
         label: "Over (>=90%)",
-        cls: "bg-rose-100 text-rose-800",
+        cls: "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300",
       };
     }
     return {
       label: "Over (>=70%)",
-      cls: "bg-amber-100 text-amber-800",
+      cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300",
     };
   }
   return {
     label: "Under (<70%)",
-    cls: "bg-emerald-100 text-emerald-800",
+    cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300",
   };
 }
 
@@ -62,14 +62,14 @@ export default function WeeklyUtilizationTable({
             <th className="whitespace-nowrap px-3 py-2.5 font-semibold">Remark</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800 dark:bg-slate-900">
           {records.map((row) => {
             const badge = getUsageBadge(row);
             const rowHighlight = row.has_reported_issue
-              ? "bg-rose-50/40"
+              ? "bg-rose-50/40 dark:bg-rose-950/30"
               : row.is_high_utilization
-              ? "bg-amber-50/40"
-              : "bg-white";
+              ? "bg-amber-50/40 dark:bg-amber-950/25"
+              : "bg-white dark:bg-slate-900";
 
             return (
               <tr key={row.id} className={rowHighlight}>
@@ -143,8 +143,8 @@ export default function WeeklyUtilizationTable({
                     <span
                       className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
                         row.has_reported_issue
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300"
+                          : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       }`}
                     >
                       {row.issue_type}

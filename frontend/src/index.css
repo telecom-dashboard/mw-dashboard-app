@@ -16,60 +16,62 @@ body {
   color: #0f172a;
 }
 
-/* Night-shift Dark Theme global surface adaptation (preserves vendor node colors & status badges) */
+/* Night-shift Dark Theme global surface adaptation (layered below Tailwind utilities so explicit dark:* classes always win) */
 html.dark body {
   background: #0b1120;
   color: #e2e8f0;
 }
 
-html.dark .bg-white,
-html.dark .bg-white\/95,
-html.dark .bg-white\/90,
-html.dark .bg-white\/85,
-html.dark .bg-white\/80 {
-  background-color: #111827;
-}
+@layer components {
+  html.dark .bg-white,
+  html.dark .bg-white\/95,
+  html.dark .bg-white\/90,
+  html.dark .bg-white\/85,
+  html.dark .bg-white\/80 {
+    background-color: #111827;
+  }
 
-html.dark .bg-slate-50,
-html.dark .bg-slate-50\/70,
-html.dark .bg-slate-50\/60,
-html.dark .bg-slate-50\/90 {
-  background-color: #0f172a;
-}
+  html.dark .bg-slate-50,
+  html.dark .bg-slate-50\/70,
+  html.dark .bg-slate-50\/60,
+  html.dark .bg-slate-50\/90 {
+    background-color: #0f172a;
+  }
 
-html.dark .bg-slate-100 {
-  background-color: #1e293b;
-}
+  html.dark .bg-slate-100 {
+    background-color: #1e293b;
+  }
 
-html.dark .border-slate-200,
-html.dark .border-slate-300,
-html.dark .border-slate-100,
-html.dark .border-sky-100,
-html.dark .border-sky-200,
-html.dark .border-white\/60 {
-  border-color: #293548;
-}
+  html.dark .border-slate-200,
+  html.dark .border-slate-300,
+  html.dark .border-slate-100,
+  html.dark .border-sky-100,
+  html.dark .border-sky-200,
+  html.dark .border-white\/60 {
+    border-color: #293548;
+  }
 
-html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #293548;
-}
+  html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #293548;
+  }
 
-html.dark .text-slate-900,
-html.dark .text-slate-800,
-html.dark .text-sky-950,
-html.dark .text-sky-900 {
-  color: #f1f5f9;
-}
+  html.dark .text-slate-900,
+  html.dark .text-slate-800,
+  html.dark .text-sky-950,
+  html.dark .text-sky-900 {
+    color: #f1f5f9;
+  }
 
-html.dark .text-slate-700,
-html.dark .text-slate-600 {
-  color: #cbd5e1;
-}
+  html.dark .text-slate-700,
+  html.dark .text-slate-600 {
+    color: #cbd5e1;
+  }
 
-html.dark .text-slate-500,
-html.dark .text-slate-400 {
-  color: #94a3b8;
+  html.dark .text-slate-500,
+  html.dark .text-slate-400 {
+    color: #94a3b8;
+  }
 }
 
 html.dark input,
@@ -103,28 +105,6 @@ html.dark .react-flow__controls-button {
 
 html.dark .react-flow__controls-button:hover {
   background-color: #334155;
-}
-
-/* Keep ReactFlow Link Level vendor node headers readable with their official vendor colors */
-html.dark .react-flow__node .bg-\[\#C6E0B4\],
-html.dark .react-flow__node .bg-\[\#D9E2F3\],
-html.dark .react-flow__node .bg-\[\#FFF200\] {
-  color: #0f172a !important;
-}
-
-html.dark .react-flow__node .bg-\[\#4472C4\] {
-  color: #ffffff !important;
-}
-
-/* Keep SIAE / Planned dashed-border white node headers readable in dark mode */
-html.dark .react-flow__node .text-black {
-  color: #f1f5f9;
-}
-
-html.dark .react-flow__node .bg-\[\#C6E0B4\].text-black,
-html.dark .react-flow__node .bg-\[\#D9E2F3\].text-black,
-html.dark .react-flow__node .bg-\[\#FFF200\].text-black {
-  color: #0f172a;
 }
 
 @keyframes topLoadingSlide {

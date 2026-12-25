@@ -18,20 +18,20 @@ export const PROTECTION_COLUMNS = [
 ];
 
 function getMwStatusBadge(status) {
-  if (!status) return "bg-slate-100 text-slate-600";
+  if (!status) return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
   const s = status.trim().toLowerCase();
-  if (s === "working") return "bg-emerald-100 text-emerald-800";
-  if (s.includes("partial")) return "bg-amber-100 text-amber-800";
-  if (s.includes("down")) return "bg-rose-100 text-rose-800";
-  return "bg-slate-100 text-slate-700";
+  if (s === "working") return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300";
+  if (s.includes("partial")) return "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300";
+  if (s.includes("down")) return "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300";
+  return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 function getIsisBadge(status) {
-  if (!status) return "bg-slate-100 text-slate-600";
+  if (!status) return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
   const s = status.trim().toLowerCase();
-  if (s === "up") return "bg-emerald-100 text-emerald-800";
-  if (s === "down") return "bg-rose-100 text-rose-800";
-  return "bg-slate-100 text-slate-700";
+  if (s === "up") return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300";
+  if (s === "down") return "bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300";
+  return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
 }
 
 export default function ProtectionTrackerTable({
@@ -76,7 +76,7 @@ export default function ProtectionTrackerTable({
                 key={col.key}
                 className={`whitespace-nowrap px-3 py-2.5 font-bold ${
                   idx === 0
-                    ? "sticky left-0 z-10 bg-sky-100 text-center text-sky-950 shadow-[1px_0_0_0_#cbd5e1]"
+                    ? "sticky left-0 z-10 bg-sky-100 text-center text-sky-950 shadow-[1px_0_0_0_#cbd5e1] dark:bg-sky-950 dark:text-sky-200 dark:shadow-[1px_0_0_0_#334155]"
                     : ""
                 }`}
               >
@@ -85,14 +85,16 @@ export default function ProtectionTrackerTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
+        <tbody className="divide-y divide-slate-200 bg-white dark:divide-slate-800 dark:bg-slate-900">
           {records.map((row, rowIdx) => {
             const svlanSpan = svlanSpanMap.get(rowIdx) ?? 1;
             return (
               <tr
                 key={row.id}
-                className={`divide-x divide-slate-200 hover:bg-sky-50/40 ${
-                  row.is_active_issue ? "bg-rose-50/40" : "bg-white"
+                className={`divide-x divide-slate-200 hover:bg-sky-50/40 dark:divide-slate-800 dark:hover:bg-sky-950/40 ${
+                  row.is_active_issue
+                    ? "bg-rose-50/40 dark:bg-rose-950/30"
+                    : "bg-white dark:bg-slate-900"
                 }`}
               >
                 {PROTECTION_COLUMNS.map((col, idx) => {
@@ -106,7 +108,7 @@ export default function ProtectionTrackerTable({
                       <td
                         key={col.key}
                         rowSpan={svlanSpan}
-                        className="sticky left-0 z-10 whitespace-nowrap bg-emerald-50/80 px-3 py-2.5 text-center align-middle font-mono font-bold text-slate-900 shadow-[1px_0_0_0_#cbd5e1]"
+                        className="sticky left-0 z-10 whitespace-nowrap bg-emerald-50/80 px-3 py-2.5 text-center align-middle font-mono font-bold text-slate-900 shadow-[1px_0_0_0_#cbd5e1] dark:bg-emerald-950/80 dark:text-emerald-200 dark:shadow-[1px_0_0_0_#334155]"
                       >
                         {display}
                       </td>
