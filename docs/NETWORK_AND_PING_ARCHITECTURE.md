@@ -1,6 +1,6 @@
 # Network Architecture, Docker Subnet & Link Level Ping Guide
 
-ဤလမ်းညွှန်သည် **MW Dashboard App** ၏ Windows 10 WSL2 Ubuntu + Docker Network ဖွဲ့စည်းပုံ၊ Telecom Management Subnet (`172.17.0.0/16`) နှင့် IP မတိုက်စေရန် Custom Docker Subnet သတ်မှတ်ထားပုံ၊ VPN/DPI Firewall အောက်တွင် WSL2 DNS နှင့် Debian Mirror အလုပ်လုပ်ပုံ၊ နှင့် **Link Level Live Ping** စနစ်အသေးစိတ်ကို မှတ်တမ်းတင်ထားပါသည်။
+ဤလမ်းညွှန်သည် **MW Dashboard App** ၏ Windows 10 WSL2 Ubuntu + Docker Network ဖွဲ့စည်းပုံ၊ Telecom Management Subnet (`172.17.0.0/16`) နှင့် IP မတိုက်စေရန် Custom Docker Subnet သတ်မှတ်ထားပုံ၊ VPN/DPI Firewall အောက်တွင် WSL2 DNS နှင့် Debian Mirror အလုပ်လုပ်ပုံ၊ နှင့် **Link Level Live Ping / 1-Click Path Trace / Shared Team History** စနစ်အသေးစိတ်ကို မှတ်တမ်းတင်ထားပါသည်။
 
 ## ၁။ Network Topology & Traffic Flow
 
@@ -12,13 +12,13 @@ Team PCs / MacBook (192.168.100.x)
   -> WSL2 Ubuntu eth0 (NAT, e.g. 172.22.x.x)
   -> Docker Compose network mw_net (allocated from 192.168.244.0/22, /24 per network)
      ├── mw-dashboard-frontend (Nginx :8080, serves React SPA & proxies /api/)
-     ├── mw-dashboard-backend  (FastAPI/Uvicorn :8000, non-root appuser)
+     ├── mw-dashboard-backend  (FastAPI/Uvicorn --workers 2 :8000, non-root appuser)
      └── mw-dashboard-db       (PostgreSQL 16 :5432, volume mw_dashboard_postgres_data)
 ```
 
 ### Outbound (Dashboard Ping -> Telecom MW Equipment)
 ```text
-AdminLinkLevelPage.jsx -> GET /api/tools/ping?host=172.17.40.8
+AdminLinkLevelPage.jsx -> GET /api/tools/ping?host=172.17.40.8&site_id=MAW2116
   -> mw-dashboard-backend (192.168.244.x, iputils-ping via ping_group_range)
   -> WSL2 Ubuntu eth0 NAT
   -> Windows 10 Host LAN interface (192.168.100.100)
@@ -84,25 +84,28 @@ Mirror အခြားတစ်ခု ပြောင်း build လိုပ�
 docker compose build --build-arg APT_MIRROR=http://ftp.sg.debian.org backend
 ```
 
-## ၅။ Link Level Live Ping နှင့် 1-Click Path Trace Architecture
+## ၅။ Link Level Live Ping, 1-Click Path Trace & Shared History Architecture
 
 - **Container Binary & Non-Root Permission**:
   - `backend/Dockerfile` တွင် `iputils-ping` ထည့်သွင်းထားသည်။
   - `docker-compose.yml` ၏ `backend` service တွင် `sysctls: net.ipv4.ping_group_range: "0 2147483647"` ထည့်ထား၍ non-root `appuser` မှ `CAP_NET_RAW` root escalation မလိုဘဲ ICMP ping ပို့နိုင်သည်။
 - **Backend Endpoints (`backend/app/routers/tools.py`)**:
-  - `GET /api/tools/ping?host=<IP_OR_HOST>` (Admin / Client auth required) — Single-node live ping။
+  - `GET /api/tools/ping?host=<IP_OR_HOST>&site_id=<OPTIONAL>` (Admin / Client auth required) — Single-node live ping နှင့် `ping_trace_history` logging။
     - Target validation (`_validate_target`) ဖြင့် IPv4/IPv6/hostname စစ်ဆေးပြီး command injection နှင့် leading `-` flag များကို တားဆီးသည်။
     - Cross-platform ping flags: Linux (`-c 4 -W 2`), macOS (`-c 4 -W 2000`), Windows (`-n 4 -w 2000`) + `timeout=15s` guard (`FileNotFoundError`, `TimeoutExpired`, `OSError` များတွင် HTTP `500` မတက်ဘဲ JSON response ပြန်ပေးသည်)။
     - Structured classification (`status_code`, `status_label`, `error_message`): `Reachable`, `Reachable (Packet Loss)`, `Request Timed Out`, `TTL Expired`, `Destination Host Unreachable`, `Destination Net Unreachable`, `Destination Unreachable`, `Unknown Host`, `Permission Denied`, `Ping Unavailable`။
-  - `POST /api/tools/ping-path` (Admin / Client auth required) — **1-Click Path Trace (Parallel Hop Ping + Break-Point Detection)**။
+  - `POST /api/tools/ping-path` (Admin / Client auth required) — **1-Click Path Trace (Parallel Hop Ping + Break-Point Detection + Cross-Tracker Protection Impact)**။
     - `POP → Hop1 → ... → Target` (သို့မဟုတ် POP site ၏ unique IDU IP များ) ကို parallel ping စစ်ဆေးပြီး 30s TTL cache (`force_refresh` ဖြင့် bypass နိုင်) ဖြင့် မြန်ဆန်စွာ ပြန်ပေးသည်။
-    - `last_reachable`, `first_unreachable`, `is_break_point` နှင့် `summary_status` (`break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`) ကို အလိုအလျောက် တွက်ချက်ပေးသည်။
+    - `last_reachable`, `first_unreachable`, `is_break_point`, `summary_status` (`break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`) နှင့် Break/Target Site အတွက် `protection_impact` (60s TTL cached index မှ) ကို အလိုအလျောက် တွက်ချက်ပေးပြီး `ping_trace_history` ထဲ သိမ်းဆည်းသည်။
+  - `GET /api/tools/history?limit=50` & `DELETE /api/tools/history` (Admin-only clear) — PostgreSQL `ping_trace_history` table ဖြင့် Uvicorn `--workers 2` အားလုံးကြား Team-wide history ကို မျှဝေပေးပြီး (နောက်ဆုံး 250 records ကို auto-prune လုပ်သည်) မိနစ် ၃၀ အတွင်း Flapping ဖြစ်နေသော Target များ (`flapping_targets`) ကို အလိုအလျောက် ဖော်ထုတ်ပေးသည်။
 - **Multi-IDU & POP IP Resolution (`backend/app/routers/link_level.py` + `frontend/src/utils/buildLinkLevelFlow.js`)**:
   - `/api/link-level` မှ per-side `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port` များကို ပို့ပေးထားသဖြင့် Frontend တွင် Node တိုင်း (POP site များအပါအဝင်) အတွက် Uplink/Downlink `siteIdus` list တည်ဆောက်သည်။
   - Downlink site တစ်ခုကို Trace လုပ်သောအခါ POP hop တွင် `Hop1` ဘက်မျက်နှာမူထားသော POP-side Downlink IDU IP ကို အလိုအလျောက် ရွေးချယ် ping ပေးပြီး Break Point တွေ့ပါက `Last UP` ၏ Downlink IDU ကို 1-click Login / Ping လုပ်နိုင်သည်။
-- **Frontend UI (`AdminLinkLevelPage.jsx`, `SiteIduPickerModal.jsx`, `LinkLevelNode.jsx`)**:
+- **Frontend UI (`AdminLinkLevelPage.jsx`, `LinkLevelTopBar.jsx`, `TracePathResultCard.jsx`, `PingTraceHistoryDrawer.jsx`, `PingResultModal.jsx`, `SiteIduPickerModal.jsx`, `LinkLevelNode.jsx`)**:
+  - `LinkLevelTopBar` တွင် `Protection: N Routes (SVLAN...) →` clickable badge နှင့် `Trace History` (flapping count badge ပါ) ခလုတ်များကို တိုက်ရိုက်ပြသသည်။
   - `PingResultModal` တွင် color-coded `status_label` badge၊ failure reason banner၊ `Sent/Recv/Loss/Min/Avg/Max` နှင့် Raw Output ပြသသည်။
-  - `TracePathResultCard` (bottom-right draggable/minimizable) နှင့် node corner badges (`✓`, `✕`, `✕ BREAK`, `!`, `?`) ဖြင့် vendor node color များ မပြောင်းလဲဘဲ break point ကို ချက်ချင်းပြသသည်။
+  - `TracePathResultCard` (bottom-right draggable/minimizable — minimized bar တွင်ပါ `N Prot →` badge ပါဝင်) နှင့် node corner badges (`✓`, `✕`, `✕ BREAK`, `!`, `?`) ဖြင့် vendor node color များ မပြောင်းလဲဘဲ break point ကို ချက်ချင်းပြသသည်။
+  - `PingTraceHistoryDrawer` တွင် အဖွဲ့သားများ၏ လတ်တလော Ping/Trace မှတ်တမ်းများ၊ Flapping chip များနှင့် click-to-focus feature ပါဝင်သည်။
   - `SiteIduPickerModal` တွင် IP တူသော shared downlink များကို 1 card တည်းအဖြစ် စုစည်းပြသပြီး **ALU** equipment များအတွက် web browser `Login` ကို dim/disable လုပ်ထားသည် (`Ping` ကို ဆက်သုံးနိုင်သည်)။
 
 ## ၆။ Reboot & Restart Persistence Matrix

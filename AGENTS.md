@@ -4,49 +4,54 @@ Canonical engineering instructions for AI coding agents working on `telecom-dash
 
 ## Project Overview
 
-- **Purpose**: Microwave (MW) Operations Dashboard, Link Level Topology + 1-Click Path Trace + Multi-IDU Login, 1-Click Site Issue Checker, MW Link Utilization Check, Protection Links & POP-to-POP Topology, and 5-Tracker Excel Upload for a 10-person telecom engineering team.
+- **Purpose**: Microwave (MW) Operations Dashboard, Link Level Topology + 1-Click Path Trace + Live Team Ping/Trace History + Multi-IDU Login, Cross-Tracker Protection Impact Detection, Global Command Palette (`Cmd+K`/`Ctrl+K`), 1-Click Site Issue Checker, MW Link Utilization Check, Protection Links & POP-to-POP Topology, and 5-Tracker Excel Upload (with Diff Preview) for a 10-person telecom engineering team.
 - **Stack**: FastAPI + SQLAlchemy 2.x + PostgreSQL 16 (`backend/`), React 19 + Vite + Tailwind CSS v4 + Nginx (`frontend/`), deployed via Docker Compose (`docker-compose.yml`).
 - **Production Host**: Windows 10 PC (`DESKTOP-EBK9GB0`, 16 GB RAM, LAN `192.168.100.100:8080`) running **WSL2 Ubuntu** (`/mnt/d/HZ/issue_db/mw-dashboard-app`) + **Docker Engine** (no Docker Desktop, no GitHub Actions, no legacy AWS scripts).
 - **Local Dev Repo (macOS)**: `/Users/heinzaw/Work/development/issue_db/mw-dashboard-app` (branch `main`).
 
 ## Architecture & Network Invariants (Do Not Break)
 
-1. **Non-root Backend + ICMP Ping & 1-Click Path Trace**:
+1. **Non-root Backend + ICMP Ping, 1-Click Path Trace & DB-Backed Team History**:
    - `backend/Dockerfile` runs as non-root `appuser`, installs `libpq5`, `curl`, and `iputils-ping`, and uses Singapore Debian mirror `ARG APT_MIRROR=https://mirror.sg.gs` with `Acquire::ForceIPv4=true` to bypass Fastly CDN (`deb.debian.org` / `151.101.x.x`) blocks.
    - `docker-compose.yml` sets `sysctls: net.ipv4.ping_group_range: "0 2147483647"` on `backend` so `appuser` can send ICMP pings without root escalation.
    - `backend/app/routers/tools.py` provides:
-     - `GET /api/tools/ping?host=<IP_OR_HOST>` — single-target ping with `_validate_target`, OS-specific timeout flags (`-W 2` Linux, `-W 2000` macOS, `-w 2000` Windows) + 15s process timeout, never returning HTTP `500` on missing binary/timeout, and classifying outputs into structured `status_code`, `status_label`, and `error_message`.
-     - `POST /api/tools/ping-path` — parallel hop pinging with 30s TTL cache (`force_refresh` bypass) and automatic break-point detection (`summary_status`: `break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`).
+     - `GET /api/tools/ping?host=<IP_OR_HOST>&site_id=<OPTIONAL>` — single-target ping with `_validate_target`, OS-specific timeout flags (`-W 2` Linux, `-W 2000` macOS, `-w 2000` Windows) + 15s process timeout, never returning HTTP `500` on missing binary/timeout, classifying outputs into structured `status_code`, `status_label`, and `error_message`, and recording to `ping_trace_history`.
+     - `POST /api/tools/ping-path` — parallel hop pinging with 30s TTL cache (`force_refresh` bypass), automatic break-point detection (`summary_status`: `break_detected`, `all_reachable`, `all_unreachable`, `no_pingable_ips`), cross-tracker `protection_impact` lookup via `site_issue_cache.get_protection_impact_for_sites()`, and logging to `ping_trace_history`.
+     - `GET /api/tools/history` & `DELETE /api/tools/history` (admin-only clear) — PostgreSQL-backed shared history (`backend/app/models/ping_trace_history.py`, registered in `backend/app/db/base.py`, auto-pruned to 250 rows) so team history works across Uvicorn `--workers 2`, with 30-minute flapping detection (`flapping_targets`). Never move team history to worker-local RAM.
    - `backend/app/routers/link_level.py` (`GET /api/link-level`) exposes `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port` per row so the frontend can build per-site uplink/downlink `siteIdus` (including POP sites).
 2. **Custom Docker Subnet (Telecom `172.17.0.0/16` Collision Guard)**:
    - Telecom microwave management IPs live in `172.17.x.x` (e.g., `172.17.40.8`, `172.17.40.47`).
    - Host WSL2 `/etc/docker/daemon.json` must keep `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"]`. Never hardcode `172.17.x.x` for Docker bridges.
-3. **Production Hardening**:
+3. **Production Hardening, Indexes & Caching**:
    - `APP_ENV=production` fails fast if `SECRET_KEY` is missing/`<16` chars (32+ recommended) or `DB_PASSWORD`/`DATABASE_URL` is empty; Swagger/ReDoc are disabled in production.
    - `GET /api/health` executes `SELECT 1` against PostgreSQL and returns `503` if DB is unreachable.
    - SQLAlchemy tables are created once in `backend/docker-entrypoint.sh` before Uvicorn forks (`--workers 2`), avoiding import-time DDL race conditions.
+   - `backend/app/db/indexes.py` (`ensure_performance_indexes(engine)`) runs idempotent `CREATE INDEX IF NOT EXISTS` statements on FastAPI startup (`app/main.py`) across `site_connectivity`, `mw_utilization_records`, `mw_high_utilization_records`, `mw_protection_tracker_records`, and `ping_trace_history`.
+   - `backend/app/services/` holds modularized tracker services: `site_issue_serializers.py`, `site_issue_cache.py` (30s `/status` TTL cache + 60s protection-impact index cache with `invalidate_tracker_caches()` on upload; pads `searchable_sites` and indexes `pop_to_pop_paths`), and `tracker_diff_service.py` (upload diff preview).
    - `frontend/nginx.docker.conf` keeps `client_max_body_size 50M` (for large `.xlsx` uploads), `gzip`, `/assets/` immutable caching, security headers, and `/nginx-health`.
    - `docker-compose.yml` maintains healthchecks, JSON log rotation (`10m` x 3), `restart: unless-stopped`, and RAM limits (`db: 2g`, `backend: 2g`, `frontend: 256m`).
-4. **UI / UX & Domain Invariants**:
+4. **UI / UX, Modularization & Domain Invariants**:
    - **Vendor Node Colors**: Never change Link Level vendor node header colors (`NEC` `#C6E0B4`, `ZTE` `#D9E2F3`, `ALU` `#FFF200`, `SIAE` dashed red, `Planned` dotted blue, `POP` `#4472C4`) in either Light or Dark mode; reserve red strictly for `✕ BREAK` / `DOWN` alerts and sky blue (`bg-sky-600`) for primary actions.
    - **ALU Java App Guard**: ALU microwave units cannot be logged into via web browser (legacy Java app only). Keep `Login` dimmed/disabled for ALU across node cards, `SiteIduPickerModal`, `TracePathResultCard` break-point shortcut, `LinkLevelContextMenu`, and `LinkLevelIpInfoModal`, while keeping `Ping` active.
    - **Multi-IDU & POP Parity**: `buildLinkLevelFlow.js` attaches `siteIdus` and `uniqueIduIpCount` to every node including POP nodes. `SiteIduPickerModal.jsx` groups shared links into 1 card per unique IP (`2 links shared`), sorts `✕ FACING BREAK` downlinks to the top, and supports both `Ping` and `Login`. Path trace resolves the POP's downlink IDU IP facing Hop 1 (or traces all unique POP IDU IPs when tracing a POP directly).
-   - **Unified Link Level Workspace (`AdminLinkLevelPage.jsx`)**: 1-Search + 2-Tab layout (`Topology & Trace` | `Site Issues` with live verdict/count badge via `SiteIssueResultsPanel.jsx`), `TX Status` (default) vs `RSL / RF` mode toggle, `Auto-Trace` on search (default `true`), hidden-by-default `Legend`, bottom-right draggable/minimizable `TracePathResultCard`, and URL deep-link support (`/admin/link-level?site=<SITE_ID>&trace=1`).
+   - **Unified Link Level Workspace (`AdminLinkLevelPage.jsx`)**: Modularized with `LinkLevelTopBar.jsx`, `LinkLevelLegend.jsx`, `PingResultModal.jsx`, `TracePathResultCard.jsx`, and `PingTraceHistoryDrawer.jsx`. Features 1-Search + 2-Tab layout (`Topology & Trace` | `Site Issues` with live verdict/count badge via `SiteIssueResultsPanel.jsx`), clickable **Protection Impact Badge** in `LinkLevelTopBar`, `TracePathResultCard` (both minimized and expanded), and `SiteIssueResultsPanel`, `TX Status` (default) vs `RSL / RF` mode toggle, `Auto-Trace` on search (default `true`), hidden-by-default `Legend`, `Trace History` drawer toggle with flapping count badge, and URL deep-link support (`/admin/link-level?site=<SITE_ID>&trace=1`).
+   - **Global Command Palette (`CommandPalette.jsx`)**: Mounted in both `AdminLayout.jsx` and `ClientTopNav.jsx` (`Cmd+K` / `Ctrl+K`) for instant Site ID jump, page navigation, and Day/Night theme toggle.
+   - **Frontend Bundle Splitting**: Keep `React.lazy()` + `Suspense` route splitting in `frontend/src/app/router.jsx` and Vite `manualChunks` (`vendor-flow`, `vendor-query`, `vendor-icons`, `vendor-react`) in `frontend/vite.config.js`.
    - **3-Tier Sidebar, NOC Command Home & Night-Shift Dark Theme**:
      - `adminMenuConfig.js` + `AdminSidebar.jsx` organize navigation into **Operations** (`Dashboard`, `Link Level & Trace`, `Protection Links`, `Utilization Check`, `Site Issue Check`), **Network Data** (`Link Budget`, `Site Connectivity`, `Site Dependency`), and **Administration** (`Tracker Upload` directly above `Client Pages`, `Users`, `Audit Logs`).
      - `AdminDashboard.jsx` serves as NOC Command Home (global site quick-search -> `/admin/link-level?site=...&trace=1`, 5 live tracker freshness cards, 3-tier launchpad).
      - `ThemeContext.jsx` + `index.css` (`@custom-variant dark`) provide Day/Night mode toggle in both `AdminLayout.jsx` and `ClientTopNav.jsx` persisted to `localStorage` (`mw_dashboard_theme`).
 5. **Data & Tracker Rules**:
-   - **5 Excel Trackers (`POST /api/site-issue-check/import/{tracker_type}`)**: Full-replace **per tracker table only**:
+   - **5 Excel Trackers (`POST /api/site-issue-check/import/{tracker_type}` & `/preview`)**: Supports dry-run diff preview before full-replace **per tracker table only** (invalidating backend TTL caches on commit):
      1. `issue_tracker` (`mw_issue_tracker_records`, sheet `Issue Tracker`)
      2. `rsl_tracker` (`mw_rsl_tracker_records`, sheet `Details` — **19 exact columns**)
      3. `high_utilization` (`mw_high_utilization_records`, sheet `High Utilized Link` — **20 exact columns**)
      4. `weekly_utilization` (`mw_utilization_records`, sheet `MW Radio Link Utilization` — all links)
      5. `protection_tracker` (`mw_protection_tracker_records`, sheet `MW Protection Link Status` — **16 exact columns**, merged `SVLAN` forward-fill)
    - **Site Issue Check vs. Utilization Check vs. Protection Links**:
-     - `/admin/site-issue-check` & `/client/site-issue-check` (and Link Level's `Site Issues` tab): Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links.
-     - `/admin/utilization-check` & `/client/utilization-check`: Shows **all** links (`all`, `over`, `80_90`, `gt_90`, `under`, `issue`, `vendor`) with clickable KPI and Vendor-wise `80% – 90%` / `>90%` cards.
-     - `/admin/protection-links` & `/client/protection-links` (`ProtectionCheckPage.jsx`, `GET /api/site-issue-check/protection-check`): Read-only Protection Links & POP-to-POP Topology view. **ISIS peering and vendor-wise protection status cards are intentionally excluded.** Default view is **`POP-to-POP Topology`** (`ProtectionRouteSummaryTable.jsx` + `ProtectionTopologyView.jsx`); second view is **`By Link ID (Excel Table)`** (`ProtectionTrackerTable.jsx`, 16 columns with merged `SVLAN` `rowSpan`).
+     - `/admin/site-issue-check` & `/client/site-issue-check` (`SiteIssueCheckPage.jsx` reuses `SiteIssueResultsPanel.jsx`, supports `?site_id=`/`?site=`): Weekly Utilization shows **only** `>=70%` over-utilized or reported-issue links, plus Cross-Tracker Protection Impact Badge.
+     - `/admin/utilization-check` & `/client/utilization-check`: Shows **all** links (`all`, `over`, `80_90`, `gt_90`, `under`, `issue`, `vendor`) with single-query KPI aggregation and Vendor-wise `80% – 90%` / `>90%` cards.
+     - `/admin/protection-links` & `/client/protection-links` (`ProtectionCheckPage.jsx`, `GET /api/site-issue-check/protection-check`): Read-only Protection Links & POP-to-POP Topology view. **ISIS peering and vendor-wise protection status cards are intentionally excluded.** Default view is **`POP-to-POP Topology`** (`ProtectionRouteSummaryTable.jsx` + modularized `ProtectionTopologyView.jsx` / `protectionTopologyUtils.js` / `ProtectionTopologyInspector.jsx`); second view is **`By Link ID (Excel Table)`** (`ProtectionTrackerTable.jsx`, 16 columns with merged `SVLAN` `rowSpan`).
    - **Microwave Link Budgets (`/admin/microwave-link-budgets`)**: Excel import **upserts by `LinkID`** (overwrites matching rows, preserves omitted rows).
    - **Removed**: Standalone `/admin/topology` placeholder page and legacy AWS `deploy.sh`/`start.sh` scripts. Do not reintroduce them.
    - **Emails**: Pydantic `EmailStr` rejects `.local` domains; always use `.com` emails (e.g., `admin@telecom.com`).
@@ -59,7 +64,7 @@ Canonical engineering instructions for AI coding agents working on `telecom-dash
 - Keep all code, comments, identifiers, SQL/API schemas, and shell commands in English.
 - When modifying backend models/routers or frontend pages, verify syntax/builds before finishing:
   - Backend syntax check: `python3 -m py_compile backend/app/main.py <changed_files>`
-  - Frontend build check: `cd frontend && npm run build` (or bracket-balance check on macOS when building in WSL2 Docker)
+  - Frontend build check: `cd frontend && npm run build` (or relative-import / bracket-balance check on macOS when building in WSL2 Docker)
 - Update matching docs whenever architecture, endpoints, tracker columns, or deployment scripts change.
 
 ## Documentation & Reusable Workflows

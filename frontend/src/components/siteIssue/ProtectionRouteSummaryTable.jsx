@@ -232,10 +232,10 @@ export default function ProtectionRouteSummaryTable({
                                 <span
                                   className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold ${
                                     isMatch
-                                      ? "bg-amber-200 text-amber-950 ring-2 ring-amber-400"
+                                      ? "bg-violet-600 text-white ring-2 ring-violet-300 shadow-xs dark:ring-violet-400"
                                       : isPop
                                         ? "bg-indigo-900 text-white"
-                                        : "border border-slate-200 bg-slate-50 text-slate-800"
+                                        : "border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                                   }`}
                                 >
                                   {nodeId}
