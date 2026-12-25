@@ -107,7 +107,7 @@ function LinkLevelIpInfoModal({
         style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
       >
         <div
-          className="flex cursor-move items-center justify-between border-b bg-gradient-to-r from-slate-50 via-white to-sky-50 px-5 py-4"
+          className="flex cursor-move items-center justify-between border-b bg-gradient-to-r from-slate-50 via-white to-sky-50 px-5 py-4 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900"
           onMouseDown={handleDragStart}
         >
           <div>

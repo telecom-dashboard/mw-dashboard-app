@@ -12,17 +12,17 @@ function isAluVendor(vendor = "", vendorKey = "") {
 function getVendorBadgeClass(vendorKey) {
   switch (vendorKey) {
     case "NEC":
-      return "border-[#8BC34A] bg-[#C6E0B4] text-slate-900";
+      return "border-[#8BC34A] bg-[#C6E0B4] text-slate-900 dark:border-[#4ADE80] dark:bg-[#166534] dark:text-[#DCFCE7]";
     case "ZTE":
-      return "border-[#8DB3E2] bg-[#D9E2F3] text-slate-900";
+      return "border-[#8DB3E2] bg-[#D9E2F3] text-slate-900 dark:border-[#38BDF8] dark:bg-[#0369A1] dark:text-[#E0F2FE]";
     case "ALU":
-      return "border-[#E8B200] bg-[#FFF200] text-slate-900";
+      return "border-[#E8B200] bg-[#FFF200] text-slate-900 dark:border-[#FACC15] dark:bg-[#EAB308] dark:text-[#0F172A]";
     case "SIAE":
-      return "border-dashed border-[#FF4D4F] bg-white text-slate-900";
+      return "border-dashed border-[#FF4D4F] bg-white text-slate-900 dark:border-[#F87171] dark:bg-[#450A0A] dark:text-[#FECACA]";
     case "PLANNED":
-      return "border-dotted border-[#2F5597] bg-white text-slate-900";
+      return "border-dotted border-[#2F5597] bg-white text-slate-900 dark:border-[#818CF8] dark:bg-[#172554] dark:text-[#DBEAFE]";
     default:
-      return "border-slate-300 bg-slate-100 text-slate-700";
+      return "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
   }
 }
 
@@ -183,7 +183,7 @@ function SiteIduPickerModal({
         style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
       >
         <div
-          className="flex cursor-move items-center justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50 px-5 py-3.5"
+          className="flex cursor-move items-center justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50 px-5 py-3.5 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900"
           onMouseDown={handleDragStart}
         >
           <div className="min-w-0">

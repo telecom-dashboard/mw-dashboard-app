@@ -87,14 +87,32 @@ function StandardDataTable({
     }
 
     if (sortConfig?.key !== columnKey) {
-      return <ArrowUpDown size={12} className="text-slate-400" aria-hidden="true" />;
+      return (
+        <ArrowUpDown
+          size={12}
+          className="text-slate-400 dark:text-slate-500"
+          aria-hidden="true"
+        />
+      );
     }
 
     if (sortConfig.direction === "asc") {
-      return <ArrowUp size={12} className="text-sky-600" aria-hidden="true" />;
+      return (
+        <ArrowUp
+          size={12}
+          className="text-sky-600 dark:text-cyan-400"
+          aria-hidden="true"
+        />
+      );
     }
 
-    return <ArrowDown size={12} className="text-sky-600" aria-hidden="true" />;
+    return (
+      <ArrowDown
+        size={12}
+        className="text-sky-600 dark:text-cyan-400"
+        aria-hidden="true"
+      />
+    );
   };
 
   const handleFilterChange = (columnKey, value) => {
@@ -117,18 +135,18 @@ function StandardDataTable({
   };
 
   return (
-    <div className="overflow-hidden border border-slate-300 bg-white">
+    <div className="overflow-hidden rounded-xl border border-slate-300 bg-white dark:border-slate-800 dark:bg-slate-900">
       {hasActiveFilters && (
-        <div className="flex items-center justify-between border-b border-slate-300 bg-[#f3f6fb] px-3 py-2">
-          <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
-            <Funnel size={12} className="text-slate-500" />
+        <div className="flex items-center justify-between border-b border-slate-300 bg-[#f3f6fb] px-3 py-2 dark:border-slate-800 dark:bg-slate-950/80">
+          <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+            <Funnel size={12} className="text-slate-500 dark:text-cyan-400" />
             <span>Column filters applied</span>
           </div>
 
           <button
             type="button"
             onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <X size={11} />
             Clear filters
@@ -139,14 +157,14 @@ function StandardDataTable({
       <div className="w-full overflow-x-auto">
         <table className="w-full min-w-max border-collapse">
           <thead>
-            <tr className="bg-[#eef3f8]">
+            <tr className="bg-[#eef3f8] dark:bg-slate-950">
               {selectionEnabled && (
                 <th className={selectHeaderClass} onClick={(e) => e.stopPropagation()}>
                   <input
                     type="checkbox"
                     checked={allSelected}
                     onChange={() => onToggleSelectAll(rowIds)}
-                    className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                    className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900"
                     aria-label="Select all rows"
                   />
                 </th>
@@ -165,7 +183,7 @@ function StandardDataTable({
                       <button
                         type="button"
                         onClick={() => onSort(column.key)}
-                        className="flex w-full items-center gap-1.5 text-left transition hover:text-slate-900"
+                        className="flex w-full items-center gap-1.5 text-left transition hover:text-slate-900 dark:hover:text-cyan-300"
                       >
                         <span>{column.label}</span>
                         {renderSortIcon(column.key)}
@@ -178,10 +196,12 @@ function StandardDataTable({
               })}
             </tr>
 
-            <tr className="bg-[#f8fafc]">
+            <tr className="bg-[#f8fafc] dark:bg-slate-950/75">
               {selectionEnabled && (
                 <th className={filterSelectHeaderClass}>
-                  <span className="text-[10px] font-medium text-slate-400">Filter</span>
+                  <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                    Filter
+                  </span>
                 </th>
               )}
 
@@ -209,10 +229,10 @@ function StandardDataTable({
                             <option value="">All</option>
                             {(meta.options || []).map((option) => (
                               <option key={option.value} value={option.value}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         ) : meta?.type === "datetime" ? (
                           <input
                             type="datetime-local"
@@ -239,7 +259,7 @@ function StandardDataTable({
                           <button
                             type="button"
                             onClick={() => clearColumnFilter(column.key)}
-                            className="inline-flex h-7 items-center justify-center border border-slate-300 bg-white px-2 text-[10px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-800"
+                            className="inline-flex h-7 items-center justify-center rounded border border-slate-300 bg-white px-2 text-[10px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                             aria-label={`Clear filter for ${column.label}`}
                           >
                             Clear
@@ -247,7 +267,7 @@ function StandardDataTable({
                         )}
                       </div>
                     ) : (
-                      <span className="text-[10px] font-medium text-slate-400">
+                      <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
                         Not filterable
                       </span>
                     )}
@@ -265,11 +285,13 @@ function StandardDataTable({
                   className="px-6 py-14 text-center"
                 >
                   <div className="mx-auto flex max-w-sm flex-col items-center">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       <EmptyStateIcon size={24} aria-hidden="true" />
                     </div>
-                    <h3 className="mt-4 text-sm font-semibold text-slate-900">{emptyTitle}</h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                    <h3 className="mt-4 text-sm font-semibold text-slate-900 dark:text-white">
+                      {emptyTitle}
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
                       {hasActiveFilters
                         ? "No rows match the current column filters."
                         : emptyDescription}
@@ -292,11 +314,11 @@ function StandardDataTable({
                       "transition",
                       selectionEnabled ? "cursor-pointer" : "",
                       selected
-                        ? "bg-sky-50"
+                        ? "bg-sky-50 dark:bg-cyan-500/15"
                         : index % 2 === 0
-                        ? "bg-white"
-                        : "bg-[#fbfcfe]",
-                      "hover:bg-sky-50/80",
+                        ? "bg-white dark:bg-slate-900"
+                        : "bg-[#fbfcfe] dark:bg-slate-950/55",
+                      "hover:bg-sky-50/80 dark:hover:bg-slate-800/55",
                     ].join(" ")}
                   >
                     {selectionEnabled && (
@@ -311,7 +333,7 @@ function StandardDataTable({
                           type="checkbox"
                           checked={selected}
                           readOnly
-                          className="pointer-events-none h-4 w-4 rounded border-slate-300 text-sky-600"
+                          className="pointer-events-none h-4 w-4 rounded border-slate-300 text-sky-600 dark:border-slate-700 dark:bg-slate-950"
                           aria-label={`Select row ${index + 1}`}
                         />
                       </td>
@@ -343,25 +365,25 @@ function defaultRenderCell(value) {
 }
 
 const headerClass =
-  "sticky top-0 z-20 whitespace-nowrap border-b border-r border-slate-300 bg-[#eef3f8] px-3 py-2 text-left text-[10px] font-semibold tracking-[0.06em] text-slate-700 last:border-r-0";
+  "sticky top-0 z-20 whitespace-nowrap border-b border-r border-slate-300 bg-[#eef3f8] px-3 py-2 text-left text-[10px] font-semibold tracking-[0.06em] text-slate-700 last:border-r-0 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300";
 
 const selectHeaderClass =
-  "sticky left-0 top-0 z-30 border-b border-r border-slate-300 bg-[#eef3f8] px-3 py-2";
+  "sticky left-0 top-0 z-30 border-b border-r border-slate-300 bg-[#eef3f8] px-3 py-2 dark:border-slate-800 dark:bg-slate-950";
 
 const filterHeaderClass =
-  "sticky top-[33px] z-10 border-b border-r border-slate-300 bg-[#f8fafc] px-2 py-1.5 text-left last:border-r-0";
+  "sticky top-[33px] z-10 border-b border-r border-slate-300 bg-[#f8fafc] px-2 py-1.5 text-left last:border-r-0 dark:border-slate-800 dark:bg-slate-950/90";
 
 const filterSelectHeaderClass =
-  "sticky left-0 top-[33px] z-20 border-b border-r border-slate-300 bg-[#f8fafc] px-2 py-1.5";
+  "sticky left-0 top-[33px] z-20 border-b border-r border-slate-300 bg-[#f8fafc] px-2 py-1.5 dark:border-slate-800 dark:bg-slate-950/90";
 
 const cellClass =
-  "whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-center align-middle text-[11px] text-slate-700 last:border-r-0";
+  "whitespace-nowrap border-b border-r border-slate-200 px-3 py-2 text-center align-middle text-[11px] text-slate-700 last:border-r-0 dark:border-slate-800/80 dark:text-slate-200";
 
 const selectCellClass =
-  "sticky left-0 z-10 border-b border-r border-slate-300 bg-inherit px-3 py-2 align-middle";
+  "sticky left-0 z-10 border-b border-r border-slate-300 bg-inherit px-3 py-2 align-middle dark:border-slate-800";
 
 const filterControlClass =
-  "h-7 min-w-[88px] flex-1 border border-slate-300 bg-white px-2 text-[11px] font-medium text-slate-700 outline-none transition focus:border-sky-500";
+  "h-7 min-w-[88px] flex-1 rounded border border-slate-300 bg-white px-2 text-[11px] font-medium text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-500";
 
 function buildColumnFilterMeta(column, rows) {
   if (column.filterable === false) {

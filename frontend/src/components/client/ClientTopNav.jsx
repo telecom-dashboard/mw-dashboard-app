@@ -96,7 +96,7 @@ function ClientTopNav() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
       <TopLoadingBar />
 
       <div className="px-3 py-2 sm:px-5">
@@ -105,9 +105,9 @@ function ClientTopNav() {
             <button
               type="button"
               onClick={() => goTo(featuredPath)}
-              className="flex min-w-0 items-center gap-2 text-slate-900 transition hover:text-sky-700 dark:text-white dark:hover:text-sky-400"
+              className="flex min-w-0 items-center gap-2 text-slate-900 transition hover:text-sky-700 dark:text-white dark:hover:text-cyan-300"
             >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-600 text-white shadow-sm">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-600 text-white shadow-sm dark:bg-gradient-to-br dark:from-cyan-400 dark:to-indigo-500 dark:text-slate-950 dark:shadow-cyan-500/20">
                 <LayoutDashboard size={14} />
               </div>
 
@@ -115,7 +115,7 @@ function ClientTopNav() {
                 <span className="truncate text-sm font-semibold">
                   Network Monitoring
                 </span>
-                <span className="truncate text-[11px] text-sky-600 dark:text-sky-400">
+                <span className="truncate text-[11px] text-sky-600 dark:text-cyan-400">
                   Client Workspace
                 </span>
               </div>

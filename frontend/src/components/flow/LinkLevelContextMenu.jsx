@@ -62,7 +62,7 @@ function LinkLevelContextMenu({
       onContextMenu={(event) => event.preventDefault()}
     >
       <div
-        className="cursor-move border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50 px-3 py-2.5"
+        className="cursor-move border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50 px-3 py-2.5 dark:border-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-900"
         onMouseDown={handleDragStart}
       >
         <div className="flex items-start justify-between gap-3">
