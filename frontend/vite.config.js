@@ -7,6 +7,26 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes("node_modules")) return undefined;
+            if (id.includes("@xyflow")) return "vendor-flow";
+            if (id.includes("@tanstack")) return "vendor-query";
+            if (id.includes("lucide-react")) return "vendor-icons";
+            if (
+              id.includes("/react/") ||
+              id.includes("/react-dom/") ||
+              id.includes("/react-router")
+            ) {
+              return "vendor-react";
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       proxy: {
         "/api": {

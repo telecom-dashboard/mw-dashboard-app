@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { createBrowserRouter } from "react-router-dom";
 
 import ProtectedRoute from "../components/layout/ProtectedRoute";
@@ -7,23 +8,53 @@ import ClientLayout from "../components/layout/ClientLayout";
 import LoginPage from "../pages/LoginPage";
 import UnauthorizedPage from "../pages/UnauthorizedPage";
 
-import AdminDashboard from "../pages/admin/AdminDashboard";
-import AdminMicrowaveLinkBudgetPage from "../pages/admin/AdminMicrowaveLinkBudgetPage";
-import AdminSiteDependencyPage from "../pages/admin/AdminSiteDependencyPage";
-import AdminSiteConnectivityPage from "../pages/admin/AdminSiteConnectivityPage";
-import AdminLinkLevelPage from "../pages/admin/AdminLinkLevelPage";
-// import AdminPagesPage from "../pages/admin/AdminPagesPage";
-import AdminUsersPage from "../pages/admin/AdminUsersPage";
-import AdminAuditLogsPage from "../pages/admin/AdminAuditLogsPage";
-import AdminClientPageBuilder from "../pages/admin/AdminClientPageBuilder";
-import AdminTrackerUploadPage from "../pages/admin/AdminTrackerUploadPage";
+const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
+const AdminMicrowaveLinkBudgetPage = lazy(() =>
+  import("../pages/admin/AdminMicrowaveLinkBudgetPage")
+);
+const AdminSiteDependencyPage = lazy(() =>
+  import("../pages/admin/AdminSiteDependencyPage")
+);
+const AdminSiteConnectivityPage = lazy(() =>
+  import("../pages/admin/AdminSiteConnectivityPage")
+);
+const AdminLinkLevelPage = lazy(() =>
+  import("../pages/admin/AdminLinkLevelPage")
+);
+const AdminUsersPage = lazy(() => import("../pages/admin/AdminUsersPage"));
+const AdminAuditLogsPage = lazy(() =>
+  import("../pages/admin/AdminAuditLogsPage")
+);
+const AdminClientPageBuilder = lazy(() =>
+  import("../pages/admin/AdminClientPageBuilder")
+);
+const AdminTrackerUploadPage = lazy(() =>
+  import("../pages/admin/AdminTrackerUploadPage")
+);
 
-import ClientHomePage from "../pages/client/ClientHomePage";
-import ClientDynamicPage from "../pages/client/ClientDynamicPage";
-import ClientHybridPage from "../pages/client/ClientHybridPage";
-import SiteIssueCheckPage from "../pages/SiteIssueCheckPage";
-import UtilizationCheckPage from "../pages/UtilizationCheckPage";
-import ProtectionCheckPage from "../pages/ProtectionCheckPage";
+const ClientHomePage = lazy(() => import("../pages/client/ClientHomePage"));
+const ClientDynamicPage = lazy(() =>
+  import("../pages/client/ClientDynamicPage")
+);
+const ClientHybridPage = lazy(() => import("../pages/client/ClientHybridPage"));
+const SiteIssueCheckPage = lazy(() => import("../pages/SiteIssueCheckPage"));
+const UtilizationCheckPage = lazy(() =>
+  import("../pages/UtilizationCheckPage")
+);
+const ProtectionCheckPage = lazy(() => import("../pages/ProtectionCheckPage"));
+
+function PageLoader() {
+  return (
+    <div className="flex min-h-[280px] flex-col items-center justify-center gap-2.5 p-8 text-slate-500 dark:text-slate-400">
+      <div className="h-8 w-8 animate-spin rounded-full border-3 border-sky-200 border-t-sky-600 dark:border-slate-700 dark:border-t-sky-400" />
+      <span className="text-xs font-medium">Loading workspace...</span>
+    </div>
+  );
+}
+
+function withSuspense(element) {
+  return <Suspense fallback={<PageLoader />}>{element}</Suspense>;
+}
 
 const router = createBrowserRouter([
   {
@@ -42,31 +73,30 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <AdminDashboard /> },
-      { path: "site-issue-check", element: <SiteIssueCheckPage /> },
-      { path: "utilization-check", element: <UtilizationCheckPage /> },
-      { path: "protection-links", element: <ProtectionCheckPage /> },
-      { path: "site-issue-upload", element: <AdminTrackerUploadPage /> },
+      { index: true, element: withSuspense(<AdminDashboard />) },
+      { path: "site-issue-check", element: withSuspense(<SiteIssueCheckPage />) },
+      { path: "utilization-check", element: withSuspense(<UtilizationCheckPage />) },
+      { path: "protection-links", element: withSuspense(<ProtectionCheckPage />) },
+      { path: "site-issue-upload", element: withSuspense(<AdminTrackerUploadPage />) },
       {
         path: "microwave-link-budgets",
-        element: <AdminMicrowaveLinkBudgetPage />,
+        element: withSuspense(<AdminMicrowaveLinkBudgetPage />),
       },
       {
         path: "site-connectivity",
-        element: <AdminSiteConnectivityPage />,
+        element: withSuspense(<AdminSiteConnectivityPage />),
       },
       {
         path: "site-dependencies",
-        element: <AdminSiteDependencyPage />,
+        element: withSuspense(<AdminSiteDependencyPage />),
       },
       {
         path: "link-level",
-        element: <AdminLinkLevelPage />,
+        element: withSuspense(<AdminLinkLevelPage />),
       },
-      { path: "client-pages", element: <AdminClientPageBuilder /> },
-      // { path: "pages", element: <AdminPagesPage /> },
-      { path: "users", element: <AdminUsersPage /> },
-      { path: "audit-logs", element: <AdminAuditLogsPage /> },
+      { path: "client-pages", element: withSuspense(<AdminClientPageBuilder />) },
+      { path: "users", element: withSuspense(<AdminUsersPage />) },
+      { path: "audit-logs", element: withSuspense(<AdminAuditLogsPage />) },
     ],
   },
   {
@@ -77,19 +107,19 @@ const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <ClientHomePage /> },
-      { path: "site-issue-check", element: <SiteIssueCheckPage /> },
-      { path: "utilization-check", element: <UtilizationCheckPage /> },
-      { path: "protection-links", element: <ProtectionCheckPage /> },
-      { path: "pages/:slug", element: <ClientDynamicPage /> },
-      { path: "hybrid/:pageKey", element: <ClientHybridPage /> },
+      { index: true, element: withSuspense(<ClientHomePage />) },
+      { path: "site-issue-check", element: withSuspense(<SiteIssueCheckPage />) },
+      { path: "utilization-check", element: withSuspense(<UtilizationCheckPage />) },
+      { path: "protection-links", element: withSuspense(<ProtectionCheckPage />) },
+      { path: "pages/:slug", element: withSuspense(<ClientDynamicPage />) },
+      { path: "hybrid/:pageKey", element: withSuspense(<ClientHybridPage />) },
     ],
   },
   {
     path: "/client/pages/:slug",
     element: (
       <ProtectedRoute allowedRoles={["admin", "client"]}>
-        <ClientDynamicPage />
+        {withSuspense(<ClientDynamicPage />)}
       </ProtectedRoute>
     ),
   },

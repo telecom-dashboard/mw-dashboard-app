@@ -1,7 +1,9 @@
 import api from "./axios";
 
-export async function fetchTrackerDatabaseStatus() {
-  const { data } = await api.get("/site-issue-check/status");
+export async function fetchTrackerDatabaseStatus({ forceRefresh = false } = {}) {
+  const { data } = await api.get("/site-issue-check/status", {
+    params: forceRefresh ? { force_refresh: true } : undefined,
+  });
   return data;
 }
 
@@ -88,6 +90,23 @@ export async function fetchProtectionCheck({
   const { data } = await api.get("/site-issue-check/protection-check", {
     params,
   });
+  return data;
+}
+
+export async function previewTrackerExcelDiff(trackerType, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const { data } = await api.post(
+    `/site-issue-check/import/${trackerType}/preview`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+      timeout: 180000,
+    }
+  );
   return data;
 }
 

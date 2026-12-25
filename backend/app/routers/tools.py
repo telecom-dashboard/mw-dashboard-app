@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 import ipaddress
 import platform
 import re
@@ -6,11 +7,16 @@ import subprocess
 import threading
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from sqlalchemy import desc
+from sqlalchemy.orm import Session
 
+from app.core.database import get_db
+from app.models.ping_trace_history import PingTraceHistory
 from app.models.user import User
-from app.routers.auth import require_client_or_admin
+from app.routers.auth import require_admin, require_client_or_admin
+from app.services.site_issue_cache import get_protection_impact_for_sites
 
 router = APIRouter(prefix="/tools", tags=["tools"])
 
@@ -18,6 +24,7 @@ _HOSTNAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
 _PING_CACHE_TTL_SECONDS = 30.0
 _PING_CACHE_LOCK = threading.Lock()
 _PING_CACHE: dict[str, tuple[float, dict]] = {}
+_HISTORY_MAX_ROWS = 250
 
 
 class PathPingNode(BaseModel):
@@ -280,15 +287,94 @@ def run_ping(
     }
 
 
+def _record_ping_trace_history(
+    db: Session,
+    *,
+    kind: str,
+    target_label: str,
+    target_ip: str | None,
+    summary_status: str,
+    status_label: str | None,
+    break_from_site: str | None = None,
+    break_to_site: str | None = None,
+    break_ip: str | None = None,
+    total_hops: int = 1,
+    pingable_hops: int = 1,
+    elapsed_ms: int | None = None,
+    avg_ms: float | None = None,
+    protection_impacted: bool = False,
+    protection_svlans: list[str] | None = None,
+    triggered_by: str | None = None,
+) -> None:
+    try:
+        svlans_str = ", ".join(protection_svlans) if protection_svlans else None
+        db.add(
+            PingTraceHistory(
+                kind=kind,
+                target_label=(target_label or "-")[:160],
+                target_ip=(target_ip or None),
+                summary_status=summary_status[:40],
+                status_label=(status_label[:120] if status_label else None),
+                break_from_site=(break_from_site[:120] if break_from_site else None),
+                break_to_site=(break_to_site[:120] if break_to_site else None),
+                break_ip=(break_ip[:100] if break_ip else None),
+                total_hops=total_hops,
+                pingable_hops=pingable_hops,
+                elapsed_ms=elapsed_ms,
+                avg_ms=avg_ms,
+                protection_impacted=protection_impacted,
+                protection_svlans=svlans_str,
+                triggered_by=(triggered_by[:120] if triggered_by else None),
+                created_at=datetime.utcnow(),
+            )
+        )
+        db.commit()
+
+        # Periodically prune beyond _HISTORY_MAX_ROWS
+        overflow_ids = (
+            db.query(PingTraceHistory.id)
+            .order_by(desc(PingTraceHistory.id))
+            .offset(_HISTORY_MAX_ROWS)
+            .limit(50)
+            .all()
+        )
+        if overflow_ids:
+            ids_to_delete = [row[0] for row in overflow_ids]
+            db.query(PingTraceHistory).filter(
+                PingTraceHistory.id.in_(ids_to_delete)
+            ).delete(synchronize_session=False)
+            db.commit()
+    except Exception:
+        db.rollback()
+
+
 @router.get("/ping")
 def ping_direct(
     host: str | None = None,
     ip: str | None = None,
+    site_id: str | None = None,
+    db: Session = Depends(get_db),
     current_user: User = Depends(require_client_or_admin),
 ):
-    del current_user
     target = _validate_target(host or ip or "")
+    started_at = time.monotonic()
     ping_result = run_ping(target)
+    elapsed_ms = round((time.monotonic() - started_at) * 1000)
+
+    label = (site_id or "").strip() or target
+    _record_ping_trace_history(
+        db,
+        kind="single_ping",
+        target_label=label,
+        target_ip=target,
+        summary_status=ping_result["status_code"],
+        status_label=ping_result["status_label"],
+        total_hops=1,
+        pingable_hops=1,
+        elapsed_ms=elapsed_ms,
+        avg_ms=ping_result["avg_ms"],
+        triggered_by=current_user.username,
+    )
 
     return {
         "ip_address": target,
@@ -328,14 +414,15 @@ def _fast_ping_cached(ip: str, force_refresh: bool = False) -> tuple[dict, bool]
 @router.post("/ping-path")
 def ping_path_nodes(
     payload: PathPingRequest,
+    db: Session = Depends(get_db),
     current_user: User = Depends(require_client_or_admin),
 ):
     """
     On-Demand 1-Click Trace Path (Find Break Point):
     Runs lightweight parallel fast pings (2 packets, 1s timeout, 30s TTL cache)
-    along a single POP -> Target chain and identifies the exact break point.
+    along a single POP -> Target chain, identifies the exact break point,
+    checks cross-tracker protection path impact, and logs to team history.
     """
-    del current_user
     started_at = time.monotonic()
 
     valid_targets: dict[str, str] = {}
@@ -432,6 +519,50 @@ def ping_path_nodes(
 
     elapsed_ms = round((time.monotonic() - started_at) * 1000)
 
+    # Cross-tracker Protection Impact Check
+    sites_to_check: list[str] = []
+    if first_unreachable and first_unreachable.get("site_id"):
+        sites_to_check.append(first_unreachable["site_id"])
+    if last_reachable_before_break and last_reachable_before_break.get("site_id"):
+        sites_to_check.append(last_reachable_before_break["site_id"])
+    target_node = payload.nodes[-1]
+    if target_node.site_id:
+        sites_to_check.append(target_node.site_id)
+
+    protection_impact = get_protection_impact_for_sites(db, sites_to_check)
+
+    reachable_avgs = [
+        h["avg_ms"] for h in hop_results if h.get("reachable") and h.get("avg_ms") is not None
+    ]
+    target_avg_ms = reachable_avgs[-1] if reachable_avgs else None
+
+    _record_ping_trace_history(
+        db,
+        kind="path_trace",
+        target_label=target_node.site_id,
+        target_ip=valid_targets.get(target_node.node_id),
+        summary_status=summary_status,
+        status_label=(
+            f"BREAK: {last_reachable_before_break['site_id']} -> {first_unreachable['site_id']}"
+            if summary_status == "break_detected" and last_reachable_before_break and first_unreachable
+            else f"All {pingable_count} UP"
+            if summary_status == "all_reachable"
+            else f"First hop DOWN ({first_unreachable['site_id']})"
+            if summary_status == "all_unreachable" and first_unreachable
+            else "No Pingable IP"
+        ),
+        break_from_site=last_reachable_before_break["site_id"] if last_reachable_before_break else None,
+        break_to_site=first_unreachable["site_id"] if first_unreachable else None,
+        break_ip=first_unreachable["ip"] if first_unreachable else None,
+        total_hops=len(hop_results),
+        pingable_hops=pingable_count,
+        elapsed_ms=elapsed_ms,
+        avg_ms=target_avg_ms,
+        protection_impacted=bool(protection_impact.get("is_on_protection")),
+        protection_svlans=protection_impact.get("svlans") or [],
+        triggered_by=current_user.username,
+    )
+
     return {
         "summary_status": summary_status,
         "total_hops": len(hop_results),
@@ -440,5 +571,106 @@ def ping_path_nodes(
         "cached": any_cached,
         "last_reachable": last_reachable_before_break,
         "first_unreachable": first_unreachable,
+        "protection_impact": protection_impact,
         "results": hop_results,
     }
+
+
+@router.get("/history")
+def get_ping_trace_history(
+    kind: str = Query(default="all", pattern="^(all|path_trace|single_ping)$"),
+    limit: int = Query(default=40, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_client_or_admin),
+):
+    """
+    Returns team-wide recent Path Trace and Single Ping checks, along with
+    flapping detection (targets that flipped between UP and DOWN in the last 30m).
+    """
+    del current_user
+
+    query = db.query(PingTraceHistory)
+    if kind != "all":
+        query = query.filter(PingTraceHistory.kind == kind)
+
+    rows = (
+        query.order_by(desc(PingTraceHistory.created_at), desc(PingTraceHistory.id))
+        .limit(limit)
+        .all()
+    )
+
+    # Compute flapping indicator across the recent 30-minute window
+    window_start = datetime.utcnow() - timedelta(minutes=30)
+    recent_rows = (
+        db.query(
+            PingTraceHistory.target_label,
+            PingTraceHistory.summary_status,
+        )
+        .filter(PingTraceHistory.created_at >= window_start)
+        .all()
+    )
+    status_by_target: dict[str, set[str]] = {}
+    for target_label, st in recent_rows:
+        key = (target_label or "").strip().upper()
+        if not key:
+            continue
+        is_up = st in {"all_reachable", "reachable", "partial_loss"}
+        is_down = st in {
+            "break_detected",
+            "all_unreachable",
+            "request_timed_out",
+            "dest_host_unreachable",
+            "dest_net_unreachable",
+            "dest_unreachable",
+            "ttl_expired",
+            "unreachable",
+        }
+        if is_up:
+            status_by_target.setdefault(key, set()).add("up")
+        elif is_down:
+            status_by_target.setdefault(key, set()).add("down")
+
+    flapping_targets = {
+        k for k, states in status_by_target.items() if "up" in states and "down" in states
+    }
+
+    items = [
+        {
+            "id": r.id,
+            "kind": r.kind,
+            "target_label": r.target_label,
+            "target_ip": r.target_ip,
+            "summary_status": r.summary_status,
+            "status_label": r.status_label,
+            "break_from_site": r.break_from_site,
+            "break_to_site": r.break_to_site,
+            "break_ip": r.break_ip,
+            "total_hops": r.total_hops,
+            "pingable_hops": r.pingable_hops,
+            "elapsed_ms": r.elapsed_ms,
+            "avg_ms": r.avg_ms,
+            "protection_impacted": bool(r.protection_impacted),
+            "protection_svlans": r.protection_svlans,
+            "triggered_by": r.triggered_by,
+            "is_flapping": (r.target_label or "").strip().upper() in flapping_targets,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+    return {
+        "total": len(items),
+        "flapping_targets": sorted(flapping_targets),
+        "items": items,
+    }
+
+
+@router.delete("/history")
+def clear_ping_trace_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    del current_user
+    deleted = db.query(PingTraceHistory).delete(synchronize_session=False)
+    db.commit()
+    return {"deleted": deleted}

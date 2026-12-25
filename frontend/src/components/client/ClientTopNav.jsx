@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LayoutDashboard, LogOut, Moon, Sun } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Moon,
+  Search,
+  Sun,
+} from "lucide-react";
 
 import {
   clientPageQueryKeys,
@@ -12,9 +19,11 @@ import { useAuth } from "../../context/AuthContext";
 import { useLoading } from "../../context/LoadingContext";
 import { useTheme } from "../../context/ThemeContext";
 import TopLoadingBar from "../common/TopLoadingBar";
+import CommandPalette from "../common/CommandPalette";
 
 function ClientTopNav() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuRef = useRef(null);
 
   const { user, logout } = useAuth();
@@ -54,7 +63,9 @@ function ClientTopNav() {
   );
 
   const featuredPath = navItems[0]?.path || hybridNavItems[0]?.path || null;
-  const hasActiveTablePage = navItems.some((item) => item.path === location.pathname);
+  const hasActiveTablePage = navItems.some(
+    (item) => item.path === location.pathname
+  );
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -101,7 +112,9 @@ function ClientTopNav() {
               </div>
 
               <div className="hidden min-w-0 sm:flex flex-col leading-tight">
-                <span className="truncate text-sm font-semibold">Network Monitoring</span>
+                <span className="truncate text-sm font-semibold">
+                  Network Monitoring
+                </span>
                 <span className="truncate text-[11px] text-sky-600 dark:text-sky-400">
                   Client Workspace
                 </span>
@@ -218,7 +231,9 @@ function ClientTopNav() {
                 <span
                   className={[
                     "absolute inset-x-0 -bottom-2 h-0.5 rounded-full transition",
-                    hasActiveTablePage || menuOpen ? "bg-sky-600" : "bg-transparent",
+                    hasActiveTablePage || menuOpen
+                      ? "bg-sky-600"
+                      : "bg-transparent",
                   ].join(" ")}
                 />
               </button>
@@ -273,6 +288,19 @@ function ClientTopNav() {
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setPaletteOpen(true)}
+              title="Quick Jump / Search Site ID (Ctrl+K)"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition hover:border-sky-300 hover:bg-white hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500 dark:hover:bg-slate-700"
+            >
+              <Search size={13} />
+              <span className="hidden lg:inline">Quick Jump</span>
+              <kbd className="hidden rounded border border-slate-300 bg-white px-1 py-0.5 font-mono text-[10px] text-slate-500 sm:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleTheme}
               title={
                 isDark
@@ -309,6 +337,12 @@ function ClientTopNav() {
           </div>
         </div>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpen={() => setPaletteOpen(true)}
+        onClose={() => setPaletteOpen(false)}
+      />
     </header>
   );
 }

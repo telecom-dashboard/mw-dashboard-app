@@ -6,6 +6,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import engine
 from app.db import base  # noqa: F401
+from app.db.indexes import ensure_performance_indexes
 from app.routers import (
     auth,
     audit_logs,
@@ -28,6 +29,11 @@ app = FastAPI(
     redoc_url=None if IS_PRODUCTION else "/redoc",
     openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
+
+
+@app.on_event("startup")
+def _ensure_indexes_on_startup():
+    ensure_performance_indexes(engine)
 
 app.add_middleware(
     CORSMiddleware,

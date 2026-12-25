@@ -3,6 +3,7 @@ import api from "./axios";
 export const linkLevelQueryKeys = {
   flow: ["link-level", "flow"],
   view: (linkId) => ["link-level", "view", linkId],
+  pingHistory: ["tools", "ping-history"],
 };
 
 export const getLinkLevelFlow = async (params = {}) => {
@@ -24,14 +25,17 @@ export const getLinkLevelView = async (linkId) => {
   return response.data;
 };
 
-export const pingNodeIp = async (ip) => {
+export const pingNodeIp = async (ip, siteId = "") => {
   if (!ip) {
     throw new Error("IP address is required");
   }
 
-  const response = await api.get("/tools/ping", {
-    params: { host: ip },
-  });
+  const params = { host: ip };
+  if (siteId && String(siteId).trim()) {
+    params.site_id = String(siteId).trim();
+  }
+
+  const response = await api.get("/tools/ping", { params });
   return response.data;
 };
 
@@ -40,5 +44,17 @@ export const pingPathNodes = async (nodes, { forceRefresh = false } = {}) => {
     nodes,
     force_refresh: forceRefresh,
   });
+  return response.data;
+};
+
+export const fetchPingTraceHistory = async ({ kind = "all", limit = 40 } = {}) => {
+  const response = await api.get("/tools/history", {
+    params: { kind, limit },
+  });
+  return response.data;
+};
+
+export const clearPingTraceHistory = async () => {
+  const response = await api.delete("/tools/history");
   return response.data;
 };

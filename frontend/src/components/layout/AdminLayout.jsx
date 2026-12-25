@@ -4,6 +4,7 @@ import { useLoading } from "../../context/LoadingContext";
 import { useTheme } from "../../context/ThemeContext";
 import AdminSidebar from "./AdminSidebar";
 import TopLoadingBar from "../common/TopLoadingBar";
+import CommandPalette from "../common/CommandPalette";
 import {
   LayoutDashboard,
   Menu,
@@ -11,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
+  Search,
   Sun,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -25,6 +27,7 @@ function AdminLayout() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 992);
   const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 992);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -75,6 +78,12 @@ function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
+      <CommandPalette
+        open={paletteOpen}
+        onOpen={() => setPaletteOpen(true)}
+        onClose={() => setPaletteOpen(false)}
+      />
+
       <AdminSidebar
         isOpen={isSidebarOpen}
         isCollapsed={isSidebarCollapsed}
@@ -130,6 +139,19 @@ function AdminLayout() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                title="Quick Jump / Search Site ID (Ctrl+K or Cmd+K)"
+                className="inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition hover:border-sky-300 hover:bg-white hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500 dark:hover:bg-slate-700"
+              >
+                <Search size={13} />
+                <span className="hidden md:inline">Quick Jump...</span>
+                <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 sm:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+                  Ctrl+K
+                </kbd>
+              </button>
+
               <button
                 type="button"
                 onClick={toggleTheme}

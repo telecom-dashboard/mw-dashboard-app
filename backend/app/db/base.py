@@ -5,6 +5,7 @@ from app.models.client_page import ClientPage
 from app.models.site_connectivity import SiteConnectivity
 from app.models.hybrid_page_access import HybridPageAccess
 from app.models.site_dependency import SiteDependency
+from app.models.ping_trace_history import PingTraceHistory
 from app.models.site_issue_tracker import (
     MwHighUtilizationRecord,
     MwIssueTrackerRecord,
@@ -23,6 +24,7 @@ __all__ = [
     "SiteConnectivity",
     "HybridPageAccess",
     "SiteDependency",
+    "PingTraceHistory",
     "MwHighUtilizationRecord",
     "MwIssueTrackerRecord",
     "MwProtectionTrackerRecord",
