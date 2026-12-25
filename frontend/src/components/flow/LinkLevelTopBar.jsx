@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import {
   Eye,
   EyeOff,
@@ -5,6 +6,7 @@ import {
   History,
   Loader2,
   Search,
+  Shield,
   ShieldAlert,
 } from "lucide-react";
 
@@ -21,6 +23,9 @@ export default function LinkLevelTopBar({
   issueLoading,
   issueVerdict,
   issueCount,
+  protectionImpact,
+  protectionQuerySite = "",
+  basePath = "/admin",
   autoTraceOnSearch,
   onToggleAutoTrace,
   viewMode,
@@ -31,6 +36,12 @@ export default function LinkLevelTopBar({
   onToggleHistory,
   flappingCount = 0,
 }) {
+  const isOnProtection = Boolean(protectionImpact?.is_on_protection);
+  const protSite =
+    protectionQuerySite ||
+    protectionImpact?.matched_sites?.[0] ||
+    issueSiteId ||
+    "";
   const renderIssueTabBadge = () => {
     if (issueLoading) {
       return (
@@ -117,46 +128,75 @@ export default function LinkLevelTopBar({
         </form>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* 2-Tab Unified Workspace Switcher */}
-          <div
-            className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
-            role="tablist"
-            aria-label="Workspace View"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "topology"}
-              onClick={() => onChangeTab("topology")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
-                activeTab === "topology"
-                  ? "bg-white text-sky-700 shadow-xs dark:bg-slate-900 dark:text-sky-400"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-              }`}
+          {/* 2-Tab Unified Workspace Switcher + Protection Impact Badge */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
+              role="tablist"
+              aria-label="Workspace View"
             >
-              <GitBranch className="h-3.5 w-3.5" />
-              Topology &amp; Trace
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "issues"}
-              onClick={() => onChangeTab("issues")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
-                activeTab === "issues"
-                  ? "bg-white text-sky-700 shadow-xs dark:bg-slate-900 dark:text-sky-400"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-              }`}
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Site Issues
-              {issueSiteId && (
-                <span className="hidden font-mono text-[10px] font-bold text-slate-400 sm:inline">
-                  ({issueSiteId})
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "topology"}
+                onClick={() => onChangeTab("topology")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
+                  activeTab === "topology"
+                    ? "bg-white text-sky-700 shadow-xs dark:bg-slate-900 dark:text-sky-400"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                Topology &amp; Trace
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "issues"}
+                onClick={() => onChangeTab("issues")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 ${
+                  activeTab === "issues"
+                    ? "bg-white text-sky-700 shadow-xs dark:bg-slate-900 dark:text-sky-400"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                Site Issues
+                {issueSiteId && (
+                  <span className="hidden font-mono text-[10px] font-bold text-slate-400 sm:inline">
+                    ({issueSiteId})
+                  </span>
+                )}
+                {renderIssueTabBadge()}
+              </button>
+            </div>
+
+            {isOnProtection && (
+              <Link
+                to={`${basePath}/protection-links?q=${encodeURIComponent(
+                  protSite
+                )}`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold shadow-xs transition ${
+                  protectionImpact.has_protection_issue
+                    ? "border border-rose-300 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-700"
+                    : "border border-sky-300 bg-sky-600 text-white hover:bg-sky-700 dark:border-sky-700"
+                }`}
+                title={`SVLANs: ${(protectionImpact.svlans || []).join(", ")}`}
+              >
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Protection: {protectionImpact.total_routes} Route
+                  {protectionImpact.total_routes > 1 ? "s" : ""}
                 </span>
-              )}
-              {renderIssueTabBadge()}
-            </button>
+                {(protectionImpact.svlans || []).length > 0 && (
+                  <span className="hidden rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+                    {protectionImpact.svlans.slice(0, 2).join(", ")}
+                    {protectionImpact.svlans.length > 2 ? "…" : ""}
+                  </span>
+                )}
+                <span>→</span>
+              </Link>
+            )}
           </div>
 
           {/* Topology-specific Controls */}

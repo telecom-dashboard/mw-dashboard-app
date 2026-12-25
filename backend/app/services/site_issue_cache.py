@@ -70,8 +70,8 @@ def _load_protection_index(db: Session) -> list[dict[str, Any]]:
                 "unique_link_id": (row.unique_link_id or "").strip(),
                 "mw_link_status": (row.mw_link_status or "").strip(),
                 "is_active_issue": bool(row.is_active_issue),
-                "searchable_upper": (row.searchable_sites or "").upper(),
-                "link_upper": f"{row.mw_link_ab or ''} {row.unique_link_id or ''}".upper(),
+                "searchable_upper": f" {(row.searchable_sites or '').strip()} ".upper(),
+                "link_upper": f"{row.mw_link_ab or ''} {row.unique_link_id or ''} {row.pop_to_pop_paths or ''}".upper(),
             }
         )
 

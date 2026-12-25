@@ -1117,6 +1117,26 @@ export default function AdminLinkLevelPage() {
     }
   }, [refetchPingHistory]);
 
+  const activeProtectionImpact = useMemo(() => {
+    if (traceSummary?.protection_impact?.is_on_protection) {
+      return traceSummary.protection_impact;
+    }
+    if (siteIssueResult?.protection_impact?.is_on_protection) {
+      return siteIssueResult.protection_impact;
+    }
+    return null;
+  }, [traceSummary, siteIssueResult]);
+
+  const protectionQuerySite = useMemo(() => {
+    return (
+      traceSummary?.first_unreachable?.site_id ||
+      activeProtectionImpact?.matched_sites?.[0] ||
+      issueSiteId ||
+      traceTargetLabel ||
+      ""
+    );
+  }, [traceSummary, activeProtectionImpact, issueSiteId, traceTargetLabel]);
+
   return (
     <div className="flex h-[calc(100vh-76px)] w-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <LinkLevelTopBar
@@ -1135,6 +1155,9 @@ export default function AdminLinkLevelPage() {
         issueLoading={siteIssueLoading}
         issueVerdict={siteIssueResult?.verdict || ""}
         issueCount={totalIssueCount}
+        protectionImpact={activeProtectionImpact}
+        protectionQuerySite={protectionQuerySite}
+        basePath={basePath}
         autoTraceOnSearch={autoTraceOnSearch}
         onToggleAutoTrace={() => setAutoTraceOnSearch((prev) => !prev)}
         viewMode={viewMode}

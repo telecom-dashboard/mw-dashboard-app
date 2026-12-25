@@ -119,6 +119,30 @@ export default function TracePathResultCard({
             <span className={`truncate text-[11px] font-bold ${compactStatusColor}`}>
               {compactSummaryText}
             </span>
+            {isOnProtection && (
+              <Link
+                to={`${basePath}/protection-links?q=${encodeURIComponent(
+                  protectionQuerySite
+                )}`}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white transition ${
+                  status === "break_detected" ||
+                  status === "all_unreachable" ||
+                  protImpact?.has_protection_issue
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-sky-600 hover:bg-sky-700"
+                }`}
+                title={`On ${protImpact.total_routes} Protection Route(s): ${(protImpact.svlans || []).join(", ")}`}
+              >
+                {status === "break_detected" ||
+                status === "all_unreachable" ||
+                protImpact?.has_protection_issue ? (
+                  <ShieldAlert className="h-3 w-3" />
+                ) : (
+                  <ShieldCheck className="h-3 w-3" />
+                )}
+                {protImpact.total_routes} Prot →
+              </Link>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button
