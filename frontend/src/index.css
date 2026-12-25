@@ -11,75 +11,194 @@ body,
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   background: #f5f7fb;
   color: #0f172a;
 }
 
-/* Night-shift Dark Theme global surface adaptation (layered below Tailwind utilities so explicit dark:* classes always win) */
-html.dark body {
-  background: #0b1120;
+/* ============================================================================
+   Access Orchestrator–Inspired Night-Shift Dark Theme
+   Canvas: #020617 (slate-950) | Cards/Tables: #0f172a (slate-900)
+   Borders: #1e293b (slate-800) | Primary Text: #f1f5f9 | Body Text: #e2e8f0
+   Guards (:not([class*="dark:..."])) ensure explicit Tailwind dark:* classes
+   (such as Link Level vendor node colors) always take precedence cleanly.
+   ============================================================================ */
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark,
+html.dark body,
+html.dark #root {
+  background-color: #020617;
+  color: #f1f5f9;
+}
+
+/* Global surface fallbacks for components without explicit dark:bg-* classes */
+html.dark .bg-white:not([class*="dark:bg-"]),
+html.dark .bg-white\/95:not([class*="dark:bg-"]),
+html.dark .bg-white\/90:not([class*="dark:bg-"]),
+html.dark .bg-white\/85:not([class*="dark:bg-"]),
+html.dark .bg-white\/80:not([class*="dark:bg-"]) {
+  background-color: #0f172a;
+}
+
+html.dark .bg-slate-50:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/70:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/60:not([class*="dark:bg-"]),
+html.dark .bg-slate-50\/90:not([class*="dark:bg-"]) {
+  background-color: #090f1f;
+}
+
+html.dark .bg-slate-100:not([class*="dark:bg-"]) {
+  background-color: #1e293b;
+}
+
+/* Translucent AO-style semantic surface fallbacks */
+html.dark .bg-sky-50:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/90:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-sky-50\/40:not([class*="dark:bg-"]),
+html.dark .bg-sky-100:not([class*="dark:bg-"]) {
+  background-color: rgba(6, 182, 212, 0.14);
+}
+
+html.dark .bg-emerald-50:not([class*="dark:bg-"]),
+html.dark .bg-emerald-50\/80:not([class*="dark:bg-"]),
+html.dark .bg-emerald-100:not([class*="dark:bg-"]) {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+html.dark .bg-amber-50:not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/40:not([class*="dark:bg-"]),
+html.dark .bg-amber-50\/30:not([class*="dark:bg-"]),
+html.dark .bg-amber-100:not([class*="dark:bg-"]),
+html.dark .bg-yellow-50:not([class*="dark:bg-"]),
+html.dark .bg-yellow-100:not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+html.dark .bg-rose-50:not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/40:not([class*="dark:bg-"]),
+html.dark .bg-rose-50\/30:not([class*="dark:bg-"]),
+html.dark .bg-rose-100:not([class*="dark:bg-"]),
+html.dark .bg-red-50:not([class*="dark:bg-"]),
+html.dark .bg-red-100:not([class*="dark:bg-"]) {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+html.dark .bg-indigo-50:not([class*="dark:bg-"]),
+html.dark .bg-indigo-100:not([class*="dark:bg-"]),
+html.dark .bg-violet-50:not([class*="dark:bg-"]),
+html.dark .bg-violet-100:not([class*="dark:bg-"]) {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+
+/* Global border & divider fallbacks */
+html.dark .border-slate-300:not([class*="dark:border-"]),
+html.dark .border-slate-200:not([class*="dark:border-"]),
+html.dark .border-slate-100:not([class*="dark:border-"]),
+html.dark .border-sky-100:not([class*="dark:border-"]),
+html.dark .border-sky-200:not([class*="dark:border-"]),
+html.dark .border-white\/60:not([class*="dark:border-"]) {
+  border-color: #1e293b;
+}
+
+html.dark .border-rose-200:not([class*="dark:border-"]),
+html.dark .border-rose-300:not([class*="dark:border-"]) {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+html.dark .border-amber-200:not([class*="dark:border-"]),
+html.dark .border-amber-300:not([class*="dark:border-"]) {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html.dark .border-emerald-200:not([class*="dark:border-"]),
+html.dark .border-emerald-300:not([class*="dark:border-"]) {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+html.dark .divide-slate-200:not([class*="dark:divide-"]) > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-100:not([class*="dark:divide-"]) > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(30, 41, 59, 0.85);
+}
+
+/* High-contrast AO text hierarchy fallbacks */
+html.dark .text-slate-900:not([class*="dark:text-"]),
+html.dark .text-slate-800:not([class*="dark:text-"]),
+html.dark .text-sky-950:not([class*="dark:text-"]),
+html.dark .text-sky-900:not([class*="dark:text-"]),
+html.dark .text-indigo-950:not([class*="dark:text-"]),
+html.dark .text-indigo-900:not([class*="dark:text-"]) {
+  color: #f8fafc;
+}
+
+html.dark .text-slate-700:not([class*="dark:text-"]),
+html.dark .text-slate-600:not([class*="dark:text-"]) {
   color: #e2e8f0;
 }
 
-@layer components {
-  html.dark .bg-white,
-  html.dark .bg-white\/95,
-  html.dark .bg-white\/90,
-  html.dark .bg-white\/85,
-  html.dark .bg-white\/80 {
-    background-color: #111827;
-  }
-
-  html.dark .bg-slate-50,
-  html.dark .bg-slate-50\/70,
-  html.dark .bg-slate-50\/60,
-  html.dark .bg-slate-50\/90 {
-    background-color: #0f172a;
-  }
-
-  html.dark .bg-slate-100 {
-    background-color: #1e293b;
-  }
-
-  html.dark .border-slate-200,
-  html.dark .border-slate-300,
-  html.dark .border-slate-100,
-  html.dark .border-sky-100,
-  html.dark .border-sky-200,
-  html.dark .border-white\/60 {
-    border-color: #293548;
-  }
-
-  html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #293548;
-  }
-
-  html.dark .text-slate-900,
-  html.dark .text-slate-800,
-  html.dark .text-sky-950,
-  html.dark .text-sky-900 {
-    color: #f1f5f9;
-  }
-
-  html.dark .text-slate-700,
-  html.dark .text-slate-600 {
-    color: #cbd5e1;
-  }
-
-  html.dark .text-slate-500,
-  html.dark .text-slate-400 {
-    color: #94a3b8;
-  }
+html.dark .text-slate-500:not([class*="dark:text-"]),
+html.dark .text-slate-400:not([class*="dark:text-"]) {
+  color: #94a3b8;
 }
 
+html.dark .text-sky-800:not([class*="dark:text-"]),
+html.dark .text-sky-700:not([class*="dark:text-"]) {
+  color: #67e8f9;
+}
+
+html.dark .text-emerald-800:not([class*="dark:text-"]),
+html.dark .text-emerald-700:not([class*="dark:text-"]) {
+  color: #6ee7b7;
+}
+
+html.dark .text-amber-900:not([class*="dark:text-"]),
+html.dark .text-amber-800:not([class*="dark:text-"]),
+html.dark .text-amber-700:not([class*="dark:text-"]),
+html.dark .text-yellow-800:not([class*="dark:text-"]) {
+  color: #fcd34d;
+}
+
+html.dark .text-rose-900:not([class*="dark:text-"]),
+html.dark .text-rose-800:not([class*="dark:text-"]),
+html.dark .text-rose-700:not([class*="dark:text-"]),
+html.dark .text-red-800:not([class*="dark:text-"]),
+html.dark .text-red-700:not([class*="dark:text-"]) {
+  color: #fda4af;
+}
+
+/* AO-style tables: guaranteed readable headers, rows, and hover states across every page */
+html.dark table thead {
+  background-color: #020617;
+  color: #cbd5e1;
+}
+
+html.dark table thead th {
+  color: #cbd5e1;
+  border-color: #1e293b;
+}
+
+html.dark table tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.45);
+}
+
+/* AO-style form controls */
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #0f172a;
-  border-color: #334155;
+  background-color: #020617;
+  border-color: #1e293b;
   color: #f1f5f9;
+}
+
+html.dark input:focus,
+html.dark select:focus,
+html.dark textarea:focus {
+  border-color: #06b6d4;
 }
 
 html.dark input::placeholder,
@@ -87,24 +206,44 @@ html.dark textarea::placeholder {
   color: #64748b;
 }
 
+/* ReactFlow dark canvas & controls aligned with AO obsidian palette */
 html.dark .react-flow {
-  background-color: #0b1120;
+  background-color: #020617;
 }
 
 html.dark .react-flow__controls {
-  border: 1px solid #334155;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  border: 1px solid #1e293b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 html.dark .react-flow__controls-button {
-  background-color: #1e293b;
-  border-bottom-color: #334155;
+  background-color: #0f172a;
+  border-bottom-color: #1e293b;
   color: #e2e8f0;
   fill: #e2e8f0;
 }
 
 html.dark .react-flow__controls-button:hover {
-  background-color: #334155;
+  background-color: #1e293b;
+}
+
+/* AO-style thin dark scrollbars */
+html.dark ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
 }
 
 @keyframes topLoadingSlide {

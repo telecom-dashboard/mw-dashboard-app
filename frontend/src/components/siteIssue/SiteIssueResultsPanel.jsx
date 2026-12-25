@@ -344,25 +344,25 @@ function SiteIssueResultsPanel({
                 </p>
               ) : (
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
-                  <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <thead className="bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
                     <tr>
-                      <th className="px-3 py-2 font-semibold">Status</th>
-                      <th className="px-3 py-2 font-semibold">
+                      <th className="px-3 py-2.5 font-semibold">Status</th>
+                      <th className="px-3 py-2.5 font-semibold">
                         Issue Site / Link
                       </th>
-                      <th className="px-3 py-2 font-semibold">
+                      <th className="px-3 py-2.5 font-semibold">
                         Vendor / Region
                       </th>
-                      <th className="px-3 py-2 font-semibold">Issue Type</th>
-                      <th className="px-3 py-2 font-semibold">
+                      <th className="px-3 py-2.5 font-semibold">Issue Type</th>
+                      <th className="px-3 py-2.5 font-semibold">
                         Alarm &amp; BO Suggestion
                       </th>
-                      <th className="px-3 py-2 font-semibold">
+                      <th className="px-3 py-2.5 font-semibold">
                         Owner / Escalated
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     {[
                       ...result.issue_tracker.active,
                       ...(showClosedIssues ? result.issue_tracker.closed : []),
@@ -371,7 +371,7 @@ function SiteIssueResultsPanel({
                         key={row.id}
                         className={
                           row.is_active_issue
-                            ? "bg-rose-50/40 dark:bg-rose-950/25"
+                            ? "bg-rose-50/40 dark:bg-rose-500/[0.08]"
                             : "bg-white dark:bg-slate-900"
                         }
                       >
@@ -379,7 +379,7 @@ function SiteIssueResultsPanel({
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 font-semibold ${
                               row.is_active_issue
-                                ? "bg-rose-100 text-rose-800 dark:bg-rose-900/70 dark:text-rose-200"
+                                ? "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300 dark:ring-1 dark:ring-rose-500/35"
                                 : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                             }`}
                           >
@@ -391,14 +391,14 @@ function SiteIssueResultsPanel({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 align-top font-medium text-slate-900 dark:text-slate-100">
+                        <td className="px-3 py-2.5 align-top font-medium text-slate-900 dark:text-white">
                           <div>{row.issue_site_id || "-"}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {row.link_id ||
                               `${row.site_a || ""} - ${row.site_b || ""}`}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 align-top text-slate-700 dark:text-slate-300">
+                        <td className="px-3 py-2.5 align-top text-slate-700 dark:text-slate-200">
                           <div>{row.vendor || "-"}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {row.region || "-"} ({row.week || "-"})
@@ -412,10 +412,10 @@ function SiteIssueResultsPanel({
                             {row.configuration || ""}
                           </div>
                         </td>
-                        <td className="max-w-sm px-3 py-2.5 align-top text-slate-700 dark:text-slate-300">
+                        <td className="max-w-sm px-3 py-2.5 align-top text-slate-700 dark:text-slate-200">
                           <div>{row.alarm_description || "-"}</div>
                           {row.mw_bo_suggestion && (
-                            <div className="mt-1 text-[11px] text-sky-700 dark:text-sky-400">
+                            <div className="mt-1 text-[11px] text-sky-700 dark:text-cyan-300">
                               BO: {row.mw_bo_suggestion}
                             </div>
                           )}
@@ -425,7 +425,7 @@ function SiteIssueResultsPanel({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 align-top text-slate-700 dark:text-slate-300">
+                        <td className="px-3 py-2.5 align-top text-slate-700 dark:text-slate-200">
                           <div>{row.owner || "-"}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             Esc: {row.escalated_date || "-"}

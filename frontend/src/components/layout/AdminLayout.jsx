@@ -92,7 +92,7 @@ function AdminLayout() {
       />
 
       <div className={`min-h-screen transition-all duration-300 ${sidebarWidthClass}`}>
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
           <TopLoadingBar />
 
           <div className="flex h-12 items-center justify-between px-3 sm:px-4">
@@ -100,7 +100,7 @@ function AdminLayout() {
               <button
                 onClick={handleMenuClick}
                 title="Toggle sidebar"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
               >
                 <Menu size={16} />
               </button>
@@ -109,7 +109,7 @@ function AdminLayout() {
                 <button
                   onClick={toggleSidebarCollapse}
                   title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
                 >
                   {isSidebarCollapsed ? (
                     <PanelLeftOpen size={16} />
@@ -121,9 +121,9 @@ function AdminLayout() {
 
               <button
                 onClick={goAdminHome}
-                className="flex items-center gap-2 px-1 py-1 transition hover:text-sky-700 dark:hover:text-sky-400"
+                className="flex items-center gap-2 px-1 py-1 transition hover:text-sky-700 dark:hover:text-cyan-300"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white shadow-xs">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white shadow-xs dark:bg-gradient-to-br dark:from-cyan-400 dark:to-indigo-500 dark:text-slate-950 dark:shadow-lg dark:shadow-cyan-500/20">
                   <LayoutDashboard size={15} />
                 </div>
 
@@ -131,7 +131,7 @@ function AdminLayout() {
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">
                     Network Monitoring
                   </span>
-                  <span className="text-[11px] text-sky-600 dark:text-sky-400">
+                  <span className="text-[11px] text-sky-600 dark:text-cyan-400">
                     Admin Console
                   </span>
                 </div>
@@ -143,11 +143,11 @@ function AdminLayout() {
                 type="button"
                 onClick={() => setPaletteOpen(true)}
                 title="Quick Jump / Search Site ID (Ctrl+K or Cmd+K)"
-                className="inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition hover:border-sky-300 hover:bg-white hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500 dark:hover:bg-slate-700"
+                className="inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition hover:border-sky-300 hover:bg-white hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-cyan-500/40 dark:hover:text-cyan-300"
               >
                 <Search size={13} />
                 <span className="hidden md:inline">Quick Jump...</span>
-                <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 sm:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+                <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 sm:inline dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
                   Ctrl+K
                 </kbd>
               </button>
@@ -162,7 +162,7 @@ function AdminLayout() {
                 }
                 className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
                   isDark
-                    ? "border-amber-500/40 bg-slate-800 text-amber-300 hover:bg-slate-700"
+                    ? "border-amber-500/35 bg-slate-900 text-amber-300 hover:border-amber-400/60 hover:bg-slate-800"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
@@ -176,14 +176,14 @@ function AdminLayout() {
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                   {user?.username || "Admin"}
                 </span>
-                <span className="text-[11px] capitalize text-sky-600 dark:text-sky-400">
+                <span className="text-[11px] capitalize text-sky-600 dark:text-cyan-400">
                   {user?.role || ""}
                 </span>
               </div>
 
               <button
                 onClick={handleLogout}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-sky-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
               >
                 <LogOut size={14} />
                 <span className="hidden sm:inline">Logout</span>
@@ -193,7 +193,7 @@ function AdminLayout() {
         </header>
 
         <main className="p-2.5 sm:p-3.5 lg:p-4">
-          <div className="min-h-[calc(100vh-72px)] rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3.5 lg:p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-h-[calc(100vh-72px)] rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs sm:p-3.5 lg:p-4 dark:border-slate-800/90 dark:bg-slate-900/70">
             <Outlet />
           </div>
         </main>
