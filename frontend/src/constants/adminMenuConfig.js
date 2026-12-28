@@ -88,13 +88,22 @@ export const adminMenuItems = [
     order: 6,
   },
   {
+    label: "MW Total Link",
+    path: "/admin/mw-total-links",
+    icon: Activity,
+    group: "network_data",
+    description: "Master MW link port, SiteA IP, Auto TT & vendor registry",
+    visible: true,
+    order: 7,
+  },
+  {
     label: "Site Connectivity",
     path: "/admin/site-connectivity",
     icon: Share2,
     group: "network_data",
     description: "POP-to-site parent/child cascade connectivity records",
     visible: true,
-    order: 7,
+    order: 8,
   },
   {
     label: "Site Dependency",
@@ -103,7 +112,7 @@ export const adminMenuItems = [
     group: "network_data",
     description: "Downstream dependency counts & impact hierarchy",
     visible: true,
-    order: 8,
+    order: 9,
   },
   {
     label: "Tracker Upload",

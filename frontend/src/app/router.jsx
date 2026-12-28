@@ -12,6 +12,9 @@ const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
 const AdminMicrowaveLinkBudgetPage = lazy(() =>
   import("../pages/admin/AdminMicrowaveLinkBudgetPage")
 );
+const AdminMwTotalLinkPage = lazy(() =>
+  import("../pages/admin/AdminMwTotalLinkPage")
+);
 const AdminSiteDependencyPage = lazy(() =>
   import("../pages/admin/AdminSiteDependencyPage")
 );
@@ -81,6 +84,10 @@ const router = createBrowserRouter([
       {
         path: "microwave-link-budgets",
         element: withSuspense(<AdminMicrowaveLinkBudgetPage />),
+      },
+      {
+        path: "mw-total-links",
+        element: withSuspense(<AdminMwTotalLinkPage />),
       },
       {
         path: "site-connectivity",

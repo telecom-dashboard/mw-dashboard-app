@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import Base, engine
 from app.db import base  # noqa: F401
 from app.db.indexes import ensure_performance_indexes
 from app.routers import (
@@ -12,6 +12,7 @@ from app.routers import (
     audit_logs,
     tools,
     microwave_link_budgets,
+    mw_total_links,
     client_pages,
     site_dependencies,
     site_connectivity,
@@ -33,6 +34,7 @@ app = FastAPI(
 
 @app.on_event("startup")
 def _ensure_indexes_on_startup():
+    Base.metadata.create_all(bind=engine)
     ensure_performance_indexes(engine)
 
 app.add_middleware(
@@ -47,6 +49,7 @@ app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(audit_logs.router, prefix=API_PREFIX)
 app.include_router(tools.router, prefix=API_PREFIX)
 app.include_router(microwave_link_budgets.router, prefix=API_PREFIX)
+app.include_router(mw_total_links.router, prefix=API_PREFIX)
 app.include_router(client_pages.router, prefix=API_PREFIX)
 app.include_router(site_dependencies.router, prefix=API_PREFIX)
 app.include_router(site_connectivity.router, prefix=API_PREFIX)

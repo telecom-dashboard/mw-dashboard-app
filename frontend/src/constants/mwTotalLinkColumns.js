@@ -1,0 +1,20 @@
+export const mwTotalLinkColumns = [
+  { key: "sitea_name", label: "SiteA Name" },
+  { key: "siteb_name", label: "SiteB Name" },
+  { key: "link_id", label: "LinkID" },
+  { key: "sitea_utilization_port", label: "SiteA Utilization PORT" },
+  { key: "sitea_link_availability_port", label: "SiteA Link Availability PORT" },
+  { key: "sitea_ip", label: "SiteA IP" },
+  { key: "ip_utilization_port", label: "IP-Utilization Port" },
+  { key: "ip_link_availability_port", label: "IP-Link Availability Port" },
+  { key: "vendor", label: "Vendor" },
+  { key: "link_id_alt", label: "Link ID" },
+  { key: "link_type", label: "Type" },
+  { key: "nec_capacity", label: "NEC Capacity" },
+  {
+    key: "sitea_link_availability_port_tt_alarm",
+    label: "SiteA Link Availability PORT for TT alarm",
+  },
+  { key: "for_auto_tt", label: "For Auto TT" },
+  { key: "duplicate_check", label: "Duplicate check" },
+];
