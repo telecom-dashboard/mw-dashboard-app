@@ -23,6 +23,7 @@ class MwTotalLink(Base):
     sitea_link_availability_port_tt_alarm = Column(String, nullable=True)
     for_auto_tt = Column(String, nullable=True)
     duplicate_check = Column(String, nullable=True)
+    protocol = Column(String, nullable=True, index=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(

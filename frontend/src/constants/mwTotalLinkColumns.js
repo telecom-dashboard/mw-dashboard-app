@@ -17,4 +17,5 @@ export const mwTotalLinkColumns = [
   },
   { key: "for_auto_tt", label: "For Auto TT" },
   { key: "duplicate_check", label: "Duplicate check" },
+  { key: "protocol", label: "Protocol" },
 ];

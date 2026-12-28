@@ -19,6 +19,7 @@ class MwTotalLinkBase(BaseModel):
     sitea_link_availability_port_tt_alarm: Optional[str] = None
     for_auto_tt: Optional[str] = None
     duplicate_check: Optional[str] = None
+    protocol: Optional[str] = None
 
 
 class MwTotalLinkCreate(MwTotalLinkBase):

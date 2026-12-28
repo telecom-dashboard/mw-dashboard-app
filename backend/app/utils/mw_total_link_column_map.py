@@ -14,4 +14,25 @@ MW_TOTAL_LINK_COLUMN_MAP = {
     "SiteA Link Availability PORT for TT alarm": "sitea_link_availability_port_tt_alarm",
     "For Auto TT": "for_auto_tt",
     "Duplicate check": "duplicate_check",
+    "Protocol": "protocol",
 }
+
+HTTPS_SITEA_KEYWORDS = (
+    "NR9120",
+    "VR4",
+    "NR8250",
+    "VR2",
+    "VR10",
+    "VR",
+    "NR9150",
+    "NR8120",
+)
+
+
+def derive_protocol_from_sitea(sitea_name: str | None) -> str:
+    if not sitea_name:
+        return "http"
+    upper_name = str(sitea_name).upper()
+    if any(keyword in upper_name for keyword in HTTPS_SITEA_KEYWORDS):
+        return "https"
+    return "http"

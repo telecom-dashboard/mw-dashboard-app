@@ -14,9 +14,19 @@ INDEX_STATEMENTS = [
     "CREATE INDEX IF NOT EXISTS ix_mw_prot_svlan_status ON mw_protection_tracker_records (svlan, mw_link_status)",
     # Ping/trace history ordering index
     "CREATE INDEX IF NOT EXISTS ix_ping_trace_history_kind_created ON ping_trace_history (kind, created_at DESC)",
-    # MW Total Link lookup indexes
+    # MW Total Link lookup indexes & idempotent column migration
     "CREATE INDEX IF NOT EXISTS ix_mw_total_links_vendor_type ON mw_total_links (vendor, link_type)",
     "CREATE INDEX IF NOT EXISTS ix_mw_total_links_link_id ON mw_total_links (link_id)",
+    "ALTER TABLE mw_total_links ADD COLUMN IF NOT EXISTS protocol VARCHAR",
+    "CREATE INDEX IF NOT EXISTS ix_mw_total_links_protocol ON mw_total_links (protocol)",
+    (
+        "UPDATE mw_total_links "
+        "SET protocol = CASE "
+        "WHEN UPPER(COALESCE(sitea_name, '')) ~ '(NR9120|VR4|NR8250|VR2|VR10|VR|NR9150|NR8120)' THEN 'https' "
+        "ELSE 'http' "
+        "END "
+        "WHERE protocol IS NULL OR BTRIM(protocol) = ''"
+    ),
 ]
 
 

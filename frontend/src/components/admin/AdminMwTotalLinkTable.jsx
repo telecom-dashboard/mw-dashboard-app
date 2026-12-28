@@ -71,6 +71,21 @@ function AdminMwTotalLinkTable({
       );
     }
 
+    if (key === "protocol") {
+      const proto = String(value || "").trim().toLowerCase();
+      const protoClass =
+        proto === "https"
+          ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+          : "border border-cyan-200 bg-cyan-50 text-cyan-700";
+      return (
+        <span
+          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold lowercase ${protoClass}`}
+        >
+          {proto || "-"}
+        </span>
+      );
+    }
+
     return value === null || value === undefined || value === "" ? "-" : String(value);
   };
 

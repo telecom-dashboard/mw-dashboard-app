@@ -24,6 +24,7 @@ const emptyForm = {
   sitea_link_availability_port_tt_alarm: "",
   for_auto_tt: "",
   duplicate_check: "",
+  protocol: "",
 };
 
 function buildFormState(initialData) {
@@ -248,6 +249,18 @@ function AdminMwTotalLinkForm({
               onChange={handleChange}
               placeholder="e.g. 1"
               className={standardFormInputClass}
+            />
+          </StandardFormField>
+
+          <StandardFormField label="Protocol (Auto)">
+            <input
+              type="text"
+              name="protocol"
+              value={form.protocol}
+              onChange={handleChange}
+              placeholder="Auto-filled from SiteA Name (https/http)"
+              readOnly
+              className={`${standardFormInputClass} bg-slate-50 text-slate-500`}
             />
           </StandardFormField>
         </StandardFormGrid>

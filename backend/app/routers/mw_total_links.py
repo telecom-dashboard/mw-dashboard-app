@@ -19,7 +19,10 @@ from app.schemas.mw_total_link import (
     MwTotalLinkUpdate,
 )
 from app.utils.audit import create_audit_log, model_to_audit_dict
-from app.utils.mw_total_link_column_map import MW_TOTAL_LINK_COLUMN_MAP
+from app.utils.mw_total_link_column_map import (
+    MW_TOTAL_LINK_COLUMN_MAP,
+    derive_protocol_from_sitea,
+)
 
 router = APIRouter(
     prefix="/mw-total-links",
@@ -52,6 +55,7 @@ SORTABLE_FIELDS = {
     "sitea_link_availability_port_tt_alarm": MwTotalLink.sitea_link_availability_port_tt_alarm,
     "for_auto_tt": MwTotalLink.for_auto_tt,
     "duplicate_check": MwTotalLink.duplicate_check,
+    "protocol": MwTotalLink.protocol,
     "created_at": MwTotalLink.created_at,
     "updated_at": MwTotalLink.updated_at,
 }
@@ -107,6 +111,7 @@ def build_filtered_query(
                 MwTotalLink.ip_utilization_port.ilike(term),
                 MwTotalLink.ip_link_availability_port.ilike(term),
                 MwTotalLink.for_auto_tt.ilike(term),
+                MwTotalLink.protocol.ilike(term),
             )
         )
 
@@ -230,6 +235,7 @@ def create_mw_total_link(
         data["link_id"] = data["link_id_alt"]
     if not data.get("link_id_alt") and data.get("link_id"):
         data["link_id_alt"] = data["link_id"]
+    data["protocol"] = derive_protocol_from_sitea(data.get("sitea_name"))
 
     item = MwTotalLink(**data)
     db.add(item)
@@ -263,6 +269,7 @@ def update_mw_total_link(
     old_values = model_to_audit_dict(item)
     for key, value in payload.model_dump().items():
         setattr(item, key, clean_str(value))
+    item.protocol = derive_protocol_from_sitea(item.sitea_name)
 
     db.commit()
     db.refresh(item)
@@ -544,6 +551,7 @@ async def import_mw_total_links_excel(
             errors.append(f"Row {row_num}: SiteA Name or LinkID is required")
             continue
 
+        row_data["protocol"] = derive_protocol_from_sitea(row_data.get("sitea_name"))
         records.append(row_data)
 
     wb.close()
