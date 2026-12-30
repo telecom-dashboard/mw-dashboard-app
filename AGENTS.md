@@ -21,7 +21,7 @@ Canonical engineering instructions for AI coding agents working on `telecom-dash
    - `backend/app/routers/link_level.py` (`GET /api/link-level`) exposes `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port` per row so the frontend can build per-site uplink/downlink `siteIdus` (including POP sites).
 2. **Custom Docker Subnet (Telecom `172.17.0.0/16` Collision Guard)**:
    - Telecom microwave management IPs live in `172.17.x.x` (e.g., `172.17.40.8`, `172.17.40.47`).
-   - Host WSL2 `/etc/docker/daemon.json` must keep `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"]`. Never hardcode `172.17.x.x` for Docker bridges.
+   - Host WSL2 `/etc/docker/daemon.json` must keep `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "9.9.9.9", "208.67.222.222"]` (avoiding `8.8.8.8` / `1.1.1.1` which can be filtered by MM DPI firewalls). Never hardcode `172.17.x.x` for Docker bridges.
 3. **Production Hardening, Indexes & Caching**:
    - `APP_ENV=production` fails fast if `SECRET_KEY` is missing/`<16` chars (32+ recommended) or `DB_PASSWORD`/`DATABASE_URL` is empty; Swagger/ReDoc are disabled in production.
    - `GET /api/health` executes `SELECT 1` against PostgreSQL and returns `503` if DB is unreachable.

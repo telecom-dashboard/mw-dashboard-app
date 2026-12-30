@@ -29,36 +29,18 @@
    - *(Progress bar `0.0%` တွင် အကြာကြီးရပ်နေပါက `Ctrl+C` ရပ်၊ PC Restart ချပြီး `wsl --update --web-download` နှင့် `wsl --install -d Ubuntu --web-download` ဖြင့် သွင်းပါ)*။
 2. Ubuntu Terminal ထဲတွင် Docker Engine နှင့် Docker Compose plugin ကို သွင်းပါ။
 3. **WSL2 Static DNS နှင့် Docker Custom Subnet ချိန်ထားပါ (မဖြစ်မနေ လုပ်ရန်)**:
-   - Docker ၏ default `docker0` subnet (`172.17.0.0/16`) သည် Telecom MW site IP များ (`172.17.x.x`) နှင့် တိုက်နေတတ်ပြီး Outline VPN ဖွင့်ချိန် WSL2 auto-DNS (`172.22.x.1:53`) timeout ဖြစ်တတ်သောကြောင့် အောက်ပါ config များကို အမြဲတမ်း သတ်မှတ်ထားပါ (အသေးစိတ်: [docs/NETWORK_AND_PING_ARCHITECTURE.md](./NETWORK_AND_PING_ARCHITECTURE.md)) —
+   - Docker ၏ default `docker0` subnet (`172.17.0.0/16`) သည် Telecom MW site IP များ (`172.17.x.x`) နှင့် တိုက်နေတတ်ပြီး Outline VPN သို့မဟုတ် MM ISP/DPI firewall အောက်တွင် WSL2 auto-DNS (`172.22.x.1:53`) နှင့် `8.8.8.8` / `1.1.1.1` တို့ block/timeout ဖြစ်တတ်သောကြောင့် `8.8.4.4`, `9.9.9.9`, `208.67.222.222` ကို single-line `printf` ဖြင့် ရေးပြီး `chattr +i` ဖြင့် အမြဲတမ်း lock ထားပါ (အသေးစိတ်: [docs/NETWORK_AND_PING_ARCHITECTURE.md](./NETWORK_AND_PING_ARCHITECTURE.md)) —
    ```bash
-   cat << 'EOF' > /etc/wsl.conf
-   [boot]
-   systemd=true
+   printf "[boot]\nsystemd=true\n\n[network]\ngenerateResolvConf = false\n" > /etc/wsl.conf
 
-   [network]
-   generateResolvConf = false
-   EOF
-
+   chattr -i /etc/resolv.conf 2>/dev/null || true
    rm -f /etc/resolv.conf
-   cat << 'EOF' > /etc/resolv.conf
-   nameserver 8.8.4.4
-   nameserver 8.8.8.8
-   nameserver 1.1.1.1
-   EOF
+   printf "nameserver 8.8.4.4\nnameserver 9.9.9.9\nnameserver 208.67.222.222\n" > /etc/resolv.conf
+   cat /etc/resolv.conf
+   chattr +i /etc/resolv.conf
 
    mkdir -p /etc/docker
-   cat << 'EOF' > /etc/docker/daemon.json
-   {
-     "dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"],
-     "bip": "192.168.240.1/24",
-     "default-address-pools": [
-       {
-         "base": "192.168.244.0/22",
-         "size": 24
-       }
-     ]
-   }
-   EOF
+   printf '{\n  "dns": ["8.8.4.4", "9.9.9.9", "208.67.222.222"],\n  "bip": "192.168.240.1/24",\n  "default-address-pools": [\n    {\n      "base": "192.168.244.0/22",\n      "size": 24\n    }\n  ]\n}\n' > /etc/docker/daemon.json
 
    service docker stop
    ip link delete docker0 2>/dev/null || true
@@ -200,8 +182,8 @@ vmIdleTimeout=-1
    - Admin PowerShell တွင် `start_wsl_docker.ps1` ကို ပြန် Run ပြီး `netsh interface portproxy show all` ဖြင့် စစ်ပါ (`Connect to ipv4` အောက်တွင် သန့်ရှင်းသော WSL2 IPv4 တစ်ခုတည်း ဥပမာ `172.22.x.x` ဖြစ်နေရမည်)။
 5. **`docker compose up -d --build` တွင် `deb.debian.org` (Fastly `151.101.x.x`) timeout သို့မဟုတ် `network is unreachable` (IPv6) တက်ခြင်း**:
    - `backend/Dockerfile` တွင် `APT_MIRROR=https://mirror.sg.gs` နှင့် `Acquire::ForceIPv4=true` ပါပြီးသားဖြစ်သည်။ အခြား mirror စမ်းလိုပါက `docker compose build --build-arg APT_MIRROR=http://ftp.sg.debian.org backend` သုံးပါ။ Image များ build ပြီးသားဖြစ်ပါက offline start အတွက် `docker compose up -d` ဖြင့်သာ Run ပါ။
-6. **Outline VPN ဖွင့်ထားချိန် WSL2 တွင် `Could not resolve host: github.com` သို့မဟုတ် `172.22.x.1:53: i/o timeout` တက်ခြင်း**:
-   - အပိုင်း ၃ (အဆင့် ၃) ပါ `/etc/wsl.conf`, `/etc/resolv.conf`, နှင့် `/etc/docker/daemon.json` (`8.8.4.4`, `8.8.8.8`, `1.1.1.1`) ကို သတ်မှတ်ပြီး `service docker restart` လုပ်ပါ။
+6. **WSL2 တွင် `Could not resolve host: github.com` / `Temporary failure in name resolution` သို့မဟုတ် `172.22.x.1:53: i/o timeout` တက်ခြင်း (Outline VPN သို့မဟုတ် MM DPI Firewall)**:
+   - အပိုင်း ၃ (အဆင့် ၃) ပါ single-line `printf` command များဖြင့် `/etc/wsl.conf` (`[boot] systemd=true` + `[network] generateResolvConf = false`), `/etc/resolv.conf` (`8.8.4.4`, `9.9.9.9`, `208.67.222.222` + `chattr +i /etc/resolv.conf`), နှင့် `/etc/docker/daemon.json` တို့ကို သတ်မှတ်ပြီး `cat /etc/resolv.conf` စစ်ကာ `service docker restart` လုပ်ပါ (Windows Terminal တွင် multi-line `EOF` paste လုပ်ပါက ဖိုင်မဖန်တီးမိဘဲ ပျောက်တတ်၍ single-line `printf` ကိုသာ သုံးပါ)။
 7. **Windows PowerShell မှ `172.17.x.x` ping ရသော်လည်း WSL2 / Dashboard မှ `From 172.17.0.1 Destination Host Unreachable` တက်ခြင်း**:
    - Docker ၏ default `docker0` (`172.17.0.0/16`) နှင့် Telecom IP တိုက်နေခြင်း ဖြစ်သည်။ `docker compose down` -> `/etc/docker/daemon.json` တွင် `bip: 192.168.240.1/24` နှင့် `default-address-pools: 192.168.244.0/22` ပြောင်း -> `service docker stop && ip link delete docker0 2>/dev/null || true && service docker start` -> `docker compose up -d` ပြန် Run ပါ။ *(Build အတွက် VPN ဖွင့်ထားပါက Telecom ping မစမ်းမီ VPN ကို ပြန်ပိတ်ပါ။)*
 8. **Backend / DB Health၊ Ping နှင့် Log စစ်ရန်**:

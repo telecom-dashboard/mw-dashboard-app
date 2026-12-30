@@ -14,9 +14,9 @@ For the full step-by-step Burmese setup, BIOS settings, `.wslconfig`, and troubl
 
 To prevent Docker's default `172.17.0.0/16` bridge from hijacking telecom management IPs (`172.17.x.x`) and to keep DNS working when Windows VPN clients are active, configure these permanent files inside WSL2 Ubuntu (full details in [docs/NETWORK_AND_PING_ARCHITECTURE.md](../docs/NETWORK_AND_PING_ARCHITECTURE.md)):
 
-- `/etc/docker/daemon.json`: Sets `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"]`.
+- `/etc/docker/daemon.json`: Sets `"bip": "192.168.240.1/24"`, `"default-address-pools": [{"base": "192.168.244.0/22", "size": 24}]`, and `"dns": ["8.8.4.4", "9.9.9.9", "208.67.222.222"]` (avoiding `8.8.8.8` / `1.1.1.1` which can be filtered by MM ISP/DPI firewalls).
 - `/etc/wsl.conf`: Sets `[boot] systemd=true` and `[network] generateResolvConf = false`.
-- `/etc/resolv.conf`: Static `nameserver 8.8.4.4`, `8.8.8.8`, `1.1.1.1` (regular file, not symlink).
+- `/etc/resolv.conf`: Static `nameserver 8.8.4.4`, `9.9.9.9`, `208.67.222.222` (regular file, not symlink, locked with `chattr +i /etc/resolv.conf`).
 
 ## Windows Automation Scripts (`deploy/windows/`)
 

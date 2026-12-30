@@ -37,8 +37,8 @@ docker compose ps
 
 ## 3. Known Production Gotchas & Immediate Fixes
 
-- **`Could not resolve host: github.com` or `172.22.x.1:53: i/o timeout` (Outline VPN active)**:
-  - Ensure `/etc/wsl.conf` has `[boot] systemd=true` and `[network] generateResolvConf = false`, `/etc/resolv.conf` is a regular file with `8.8.4.4`, `8.8.8.8`, `1.1.1.1`, and `/etc/docker/daemon.json` includes `"dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"]`, then run `service docker restart`.
+- **`Could not resolve host: github.com`, `Temporary failure in name resolution`, or `172.22.x.1:53: i/o timeout` (Outline VPN or MM DPI firewall)**:
+  - Ensure `/etc/wsl.conf` has both `[boot] systemd=true` and `[network] generateResolvConf = false`, `/etc/resolv.conf` is a regular file (written via single-line `printf`, not multi-line `EOF` paste) with `8.8.4.4`, `9.9.9.9`, `208.67.222.222` and locked with `chattr +i /etc/resolv.conf`, and `/etc/docker/daemon.json` includes `"dns": ["8.8.4.4", "9.9.9.9", "208.67.222.222"]`, then run `service docker restart`.
 - **`deb.debian.org` (Fastly `151.101.x.x`) timeout during `backend` build**:
   - `backend/Dockerfile` defaults to `ARG APT_MIRROR=https://mirror.sg.gs` (see `docs/NETWORK_AND_PING_ARCHITECTURE.md` for overriding `APT_MIRROR` with an alternate Singapore mirror if needed).
 - **`From 172.17.0.1 Destination Host Unreachable` on telecom `172.17.x.x` ping**:

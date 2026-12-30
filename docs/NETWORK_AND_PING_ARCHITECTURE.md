@@ -33,7 +33,7 @@ Docker Engine ၏ default `docker0` bridge subnet သည် **`172.17.0.0/16`** 
 
 ```json
 {
-  "dns": ["8.8.4.4", "8.8.8.8", "1.1.1.1"],
+  "dns": ["8.8.4.4", "9.9.9.9", "208.67.222.222"],
   "bip": "192.168.240.1/24",
   "default-address-pools": [
     {
@@ -54,9 +54,9 @@ Docker Engine ၏ default `docker0` bridge subnet သည် **`172.17.0.0/16`** 
 
 ## ၃။ WSL2 Static DNS နှင့် Outline VPN / DPI Firewall ကိုင်တွယ်ပုံ
 
-Windows 10 တွင် Outline VPN ဖွင့်သုံးသည့်အခါ WSL2 ၏ auto-generated virtual gateway DNS (`172.22.x.1:53`) သည် UDP timeout ဖြစ်ပြီး `git pull` နှင့် `docker compose build` တွင် `Could not resolve host` တက်တတ်သည်။
+Windows 10 တွင် Outline VPN ဖွင့်သုံးသည့်အခါ သို့မဟုတ် MM ISP/DPI firewall အောက်တွင် WSL2 ၏ auto-generated virtual gateway DNS (`172.22.x.1:53`) နှင့် `8.8.8.8` / `1.1.1.1` တို့ UDP timeout/block ဖြစ်ပြီး `git pull` နှင့် `docker compose build` တွင် `Could not resolve host` တက်တတ်သည်။
 
-WSL2 Ubuntu တွင် အောက်ပါဖိုင် ၂ ခုကို အမြဲတမ်း သတ်မှတ်ထားပါ —
+WSL2 Ubuntu တွင် အောက်ပါဖိုင် ၂ ခုကို အမြဲတမ်း သတ်မှတ်ပြီး `/etc/resolv.conf` ကို `chattr +i` ဖြင့် lock ထားပါ (Windows Terminal တွင် multi-line `EOF` paste ပြဿနာမဖြစ်စေရန် single-line `printf` သုံးပါ) —
 
 - **`/etc/wsl.conf`**:
   ```ini
@@ -66,11 +66,11 @@ WSL2 Ubuntu တွင် အောက်ပါဖိုင် ၂ ခုကိ�
   [network]
   generateResolvConf = false
   ```
-- **`/etc/resolv.conf`** (symlink ကို `rm -f /etc/resolv.conf` ဖျက်ပြီး regular file အဖြစ် ဖန်တီးထားသည်):
+- **`/etc/resolv.conf`** (symlink ကို `rm -f /etc/resolv.conf` ဖျက်ပြီး regular file အဖြစ် ဖန်တီးကာ `chattr +i /etc/resolv.conf` ဖြင့် lock ထားသည်):
   ```text
   nameserver 8.8.4.4
-  nameserver 8.8.8.8
-  nameserver 1.1.1.1
+  nameserver 9.9.9.9
+  nameserver 208.67.222.222
   ```
 
 > **သတိပြုရန်**: `git pull` / `docker compose --build` အတွက် VPN ဖွင့်သုံးပြီးပါက Telecom internal IP (`172.17.x.x`) များကို ping ပြန်စမ်းချိန်တွင် **VPN ကို ပြန်ပိတ်ထားပါ** (full-tunnel VPN ဖွင့်ထားပါက internal route များ VPN ဘက်သို့ ရောက်သွားနိုင်သည်)။
