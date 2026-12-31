@@ -13,21 +13,32 @@ FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, Link Leve
 
 - `app/main.py` — FastAPI app entrypoint, router registration under `/api`, startup index bootstrap (`ensure_performance_indexes(engine)`), production Swagger/ReDoc disable (`APP_ENV=production`), and DB-verified `/api/health` (`SELECT 1`, returns `503` if PostgreSQL is unreachable).
 - `app/core/` — Runtime config (`config.py` with fail-fast production secret validation & URL-encoded DB credentials), pooled database engine (`database.py`), and JWT/bcrypt security helpers (`security.py`).
-- `app/db/base.py` & `app/db/indexes.py` — Central model registry used by `docker-entrypoint.sh` (`Base.metadata.create_all(bind=engine)`) and 8 idempotent `CREATE INDEX IF NOT EXISTS` performance indexes for connectivity, utilization, protection, and ping history tables.
-- `app/models/` — SQLAlchemy models, including `site_issue_tracker.py` (5 MW tracker tables + import batch metadata) and `ping_trace_history.py` (`ping_trace_history` table shared across Uvicorn workers).
+- `app/db/base.py` & `app/db/indexes.py` — Central model registry used by `docker-entrypoint.sh` (`Base.metadata.create_all(bind=engine)`) and idempotent `CREATE INDEX IF NOT EXISTS` performance indexes + `mw_total_links.protocol` schema/backfill checks across connectivity, link summary, total link, utilization, protection, and ping history tables.
+- `app/models/` — SQLAlchemy models, including `mw_link_summary.py` (`mw_link_summaries`, 60 cols), `mw_total_link.py` (`mw_total_links`, 15 cols + `protocol`), `site_connectivity.py`, `site_dependency.py`, `site_issue_tracker.py` (5 MW tracker tables + import batch metadata), and `ping_trace_history.py` (`ping_trace_history` table shared across Uvicorn workers).
 - `app/services/` — Modularized business & caching layer:
+  - `master_upload_service.py` — Raw Excel parser & atomic sync engine for `MW Level report` (`Link summary` 60-col, `Site connectivity` auto-unpivot, `Link Level` Section Fiber extraction, `Dependent site`) and `MW Total Link` (`Total Link` 15-col + `Protocol` auto-derive), with dry-run diff preview.
   - `site_issue_serializers.py` — Serializers for all 5 tracker record models.
   - `site_issue_cache.py` — Thread-safe TTL caches (30s `/status` cache, 60s protection-impact index cache with `invalidate_tracker_caches()` on upload) and `get_protection_impact_for_sites(db, site_ids)`.
   - `tracker_diff_service.py` — Dry-run Excel upload diff engine (`compute_tracker_diff_preview`) calculating row deltas, active deltas, new critical items (`>90%` utilization / new open issues), and validation warnings.
-- `app/utils/site_issue_parser.py` — Excel parsers, site-ID token extractor (`extract_site_tokens`), and status normalizers for all 5 trackers.
-- `app/routers/` — API route handlers (`audit_logs`, `auth`, `users`, `tools`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
+- `app/utils/` — `mw_link_summary_column_map.py` (exact 60-col map), `mw_total_link_column_map.py` (15-col map + `derive_protocol_from_sitea`), `site_issue_parser.py` (5-tracker Excel parsers & token extractor), and `audit.py`.
+- `app/routers/` — API route handlers (`audit_logs`, `auth`, `users`, `tools`, `master_upload`, `mw_link_summaries`, `mw_total_links`, `microwave_link_budgets`, `site_connectivity`, `site_dependencies`, `client_pages`, `link_level`, `site_issue_check`).
 - `Dockerfile` & `docker-entrypoint.sh` — Non-root (`appuser`) container build installing `libpq5`, `curl`, and `iputils-ping` via Singapore Debian mirror (`ARG APT_MIRROR=https://mirror.sg.gs`, `Acquire::ForceIPv4=true` to bypass Fastly CDN blocks), plus startup bootstrap (auto-creates new tables before Uvicorn workers fork, avoiding multi-worker DDL race conditions, and seeds initial admin user).
+
+## Master Network Upload & Network Data APIs
+
+- **One-Click Master Upload (`app/routers/master_upload.py`)**:
+  - `GET /api/master-upload/status` — Live row counts and `last_updated` timestamps for `mw_link_summaries`, `mw_total_links` (with `https_count`), `site_connectivity` (with `section_fiber_count`), and `site_dependencies`.
+  - `POST /api/master-upload/preview` — Dry-run diff preview (`Current`, `Incoming`, `New Keys`, `Removed Keys`, Section Fiber samples, Status & HTTPS/HTTP breakdowns) for `mw_level_file` and/or `mw_total_link_file`.
+  - `POST /api/master-upload/apply` — Atomic one-click bulk sync for `MW Level report` and/or `MW Total Link` with `master_upload` audit logging.
+- **Link Summary (`app/routers/mw_link_summaries.py`)**: `/api/mw-link-summaries` — Full CRUD, `status`/`vendor`/`media_type` filters (including `Dismantled`), `/summary` KPIs, Excel export/template, and 60-column `Link summary` bulk import.
+- **MW Total Link (`app/routers/mw_total_links.py`)**: `/api/mw-total-links` — Full CRUD, `vendor`/`link_type`/`protocol` filters, `/summary` KPIs, Excel export/template, and `Total Link` bulk import with auto-derived `Protocol` (`https` vs `http`).
+- **Site Connectivity (`app/routers/site_connectivity.py`)**: `POST /api/site-connectivity/import` — Accepts both already-unpivoted templates and raw `MW Level report` Excel files (auto-detecting `"Site connectivity"` sheet, auto-unpivoting `1st Site`..`40th Site`, and extracting `"Section Fiber"` hops from `"Link Level"` sheet when present).
 
 ## Link Level & Live Ping / Path Trace APIs
 
 ### Link Level (`app/routers/link_level.py`)
-- `GET /api/link-level?search=` — Returns active `site_connectivity` rows joined with `microwave_link_budgets`, including `site_name_s1`, `site_name_s2`, `site_name_s1_ip`, `site_name_s2_ip`, `site_name_s1_port`, `site_name_s2_port`, `protocol`, `vendor`, `status`, `management_ip`, `ping_ip`, `login_url`, `receive_signal_dbm_s1`, `tx_power_dbm_s1`, and `atpc_1_s1` so the frontend can construct multi-IDU uplink/downlink lists (including POP nodes).
-- `GET /api/link-level/view/{link_id}` — Returns full 40+ field Link Budget / Link Summary metadata for the Link Detail and NE/FE IP modals.
+- `GET /api/link-level?search=` — Returns active `site_connectivity` rows live-joined with `mw_link_summaries` (fallback to `microwave_link_budgets`) and `mw_total_links` (`SiteA Link Availability PORT`, `SiteA IP`, `Protocol`, plus `tl_by_site` site-level IP fallback for Section Fiber / POP devices), tags `Section Fiber` and `Section Fiber | <Vendor>` rows, and appends standalone **Single POP** devices from `mw_total_links` so every node (including POP & Single POP nodes) supports Ping, Login, IP Info, and IP search.
+- `GET /api/link-level/view/{link_id}` — Returns full 40+ field Link Summary / Link Budget metadata joined with `mw_total_links` IP & Port details for the Link Detail and NE/FE IP modals.
 
 ### Live Ping, 1-Click Path Trace & Shared History (`app/routers/tools.py`)
 - `GET /api/tools/ping?host=<IP_OR_HOST>&site_id=<OPTIONAL>` — Authenticated endpoint (`admin` or `client`) used to ping individual microwave site IPs directly from the backend container and log results to `ping_trace_history`.
