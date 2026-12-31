@@ -381,12 +381,31 @@ export default function AdminLinkLevelPage() {
   );
 
   const searchableNodes = useMemo(() => {
-    return flow.nodes.map((node) => ({
-      node,
-      siteId: String(node.data?.siteId || node.data?.label || "").trim().toLowerCase(),
-      popSite: String(node.data?.popSite || "").trim().toLowerCase(),
-      linkId: String(node.data?.linkId || "").trim().toLowerCase(),
-    }));
+    return flow.nodes.map((node) => {
+      const iduIps = Array.isArray(node.data?.siteIdus)
+        ? node.data.siteIdus.map((idu) => String(idu?.ip || "").trim().toLowerCase()).filter(Boolean)
+        : [];
+      const ips = [
+        ...new Set(
+          [
+            node.data?.managementIp,
+            node.data?.pingIp,
+            node.data?.siteNameS1Ip,
+            node.data?.siteNameS2Ip,
+            ...iduIps,
+          ]
+            .map((v) => String(v || "").trim().toLowerCase())
+            .filter(Boolean)
+        ),
+      ];
+      return {
+        node,
+        siteId: String(node.data?.siteId || node.data?.label || "").trim().toLowerCase(),
+        popSite: String(node.data?.popSite || "").trim().toLowerCase(),
+        linkId: String(node.data?.linkId || "").trim().toLowerCase(),
+        ips,
+      };
+    });
   }, [flow.nodes]);
 
   const searchableEdges = useMemo(() => {
@@ -933,18 +952,22 @@ export default function AdminLinkLevelPage() {
       if (!query) return;
 
       const exactNodeMatch = searchableNodes.find(
-        ({ siteId, popSite, linkId }) =>
-          siteId === query || popSite === query || linkId === query
+        ({ siteId, popSite, linkId, ips }) =>
+          siteId === query ||
+          popSite === query ||
+          linkId === query ||
+          ips.some((ip) => ip === query)
       );
       const exactEdgeMatch = searchableEdges.find(({ linkId }) => linkId === query);
 
       const partialNodeMatch =
         exactNodeMatch ||
         searchableNodes.find(
-          ({ siteId, popSite, linkId }) =>
+          ({ siteId, popSite, linkId, ips }) =>
             siteId.includes(query) ||
             popSite.includes(query) ||
-            linkId.includes(query)
+            linkId.includes(query) ||
+            ips.some((ip) => ip.includes(query))
         );
       const partialEdgeMatch =
         exactEdgeMatch ||

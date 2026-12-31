@@ -370,52 +370,74 @@ async def import_site_connectivity_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
+    from app.services.master_upload_service import (
+        _find_sheet_name,
+        _parse_section_fiber_from_link_level,
+        _parse_site_connectivity_sheet,
+    )
+
     filename = (file.filename or "").lower()
     if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
         raise HTTPException(status_code=400, detail="Only Excel files (.xlsx, .xls) are allowed")
 
     content = await file.read()
-    workbook = load_workbook(io.BytesIO(content), data_only=True)
-    sheet = workbook.active
+    workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    sheetnames = list(workbook.sheetnames)
+    sc_sheet_name = (
+        _find_sheet_name(sheetnames, ("Site connectivity", "Site Connectivity"))
+        or sheetnames[0]
+    )
+    sheet = workbook[sc_sheet_name]
 
-    rows = list(sheet.iter_rows(values_only=True))
-    if not rows:
+    first_row = next(sheet.iter_rows(values_only=True), None)
+    if not first_row:
+        workbook.close()
         raise HTTPException(status_code=400, detail="Excel file is empty")
 
-    headers = [str(cell).strip() if cell is not None else "" for cell in rows[0]]
-    header_index = {header: idx for idx, header in enumerate(headers)}
+    headers = [str(cell).strip() if cell is not None else "" for cell in first_row]
+    header_lower = {h.lower() for h in headers if h}
 
-    missing = [col for col in TEMPLATE_HEADERS if col not in header_index]
-    if missing:
+    base_required = {"sitea id", "siteb id", "link id", "depth", "dependency"}
+    has_unpivoted = {"child site connectivity", "child site name"}.issubset(header_lower)
+    has_raw_wide = base_required.issubset(header_lower) and len(headers) >= 8
+
+    if not has_unpivoted and not has_raw_wide:
+        workbook.close()
+        missing = [col for col in TEMPLATE_HEADERS if col.lower() not in header_lower]
         raise HTTPException(
             status_code=400,
             detail=f"Missing required Excel columns: {', '.join(missing)}",
         )
 
-    created = 0
+    sc_records = _parse_site_connectivity_sheet(sheet)
 
-    for row in rows[1:]:
-        if not row or all(cell is None or str(cell).strip() == "" for cell in row):
-            continue
-
-        item = SiteConnectivity(
-            sitea_id=clean_str(row[header_index["SiteA ID"]]),
-            siteb_id=clean_str(row[header_index["SiteB ID"]]),
-            link_id=clean_str(row[header_index["Link ID"]]),
-            category_ne=clean_str(row[header_index["Category [NE]"]]),
-            depth=clean_int(row[header_index["Depth"]]),
-            dependency=clean_str(row[header_index["Dependency"]]),
-            pop_site=clean_str(row[header_index["POP Site"]]),
-            child_site_connectivity=clean_str(row[header_index["Child Site connectivity"]]),
-            child_site_name=clean_str(row[header_index["Child Site Name"]]),
-            is_active=True,
-            created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow(),
+    section_fiber_count = 0
+    ll_sheet_name = _find_sheet_name(sheetnames, ("Link Level", "Link level"))
+    if ll_sheet_name and not has_unpivoted:
+        existing_keys = {
+            (
+                (r["pop_site"] or "").upper(),
+                (r["sitea_id"] or "").upper(),
+                (r["siteb_id"] or "").upper(),
+            )
+            for r in sc_records
+        }
+        sf_records, _ = _parse_section_fiber_from_link_level(
+            workbook[ll_sheet_name], existing_keys
         )
-        db.add(item)
-        created += 1
+        section_fiber_count = len(sf_records)
+        sc_records.extend(sf_records)
 
+    workbook.close()
+
+    if not sc_records:
+        raise HTTPException(status_code=400, detail="No valid site connectivity rows found in Excel")
+
+    db.query(SiteConnectivity).delete(synchronize_session=False)
+    db.bulk_insert_mappings(SiteConnectivity, sc_records)
     db.commit()
+
+    created = len(sc_records)
     create_audit_log(
         db,
         table_name="site_connectivity",
@@ -424,6 +446,9 @@ async def import_site_connectivity_excel(
         current_user=current_user,
         new_values={
             "filename": file.filename,
+            "sheet": sc_sheet_name,
+            "auto_unpivoted": not has_unpivoted,
+            "section_fiber_count": section_fiber_count,
             "created": created,
             "updated": 0,
         },
@@ -431,8 +456,14 @@ async def import_site_connectivity_excel(
     db.commit()
 
     return {
-        "message": "Excel import completed successfully",
+        "message": (
+            f"Auto-unpivoted & imported {created:,} records"
+            + (f" (including {section_fiber_count} Section Fiber hops)" if section_fiber_count else "")
+            if not has_unpivoted
+            else f"Excel import completed successfully ({created:,} records)"
+        ),
         "created": created,
+        "section_fiber_count": section_fiber_count,
         "updated": 0,
         "errors": [],
     }

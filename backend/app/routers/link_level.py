@@ -48,6 +48,21 @@ FLOW_SQL = text(
         WHERE link_id IS NOT NULL AND BTRIM(link_id) <> ''
         GROUP BY UPPER(BTRIM(link_id))
     ),
+    tl_by_site AS (
+        SELECT
+            UPPER(SPLIT_PART(BTRIM(sitea_name), '-', 1)) AS site_key,
+            MIN(NULLIF(BTRIM(sitea_ip), '')) AS ip,
+            STRING_AGG(DISTINCT NULLIF(BTRIM(sitea_link_availability_port), ''), ', ') AS avail_port,
+            CASE
+                WHEN BOOL_OR(LOWER(COALESCE(protocol, '')) = 'https') THEN 'https'
+                ELSE 'http'
+            END AS protocol,
+            MIN(NULLIF(BTRIM(vendor), '')) AS vendor
+        FROM mw_total_links
+        WHERE sitea_name IS NOT NULL AND BTRIM(sitea_name) <> ''
+          AND sitea_ip IS NOT NULL AND BTRIM(sitea_ip) <> ''
+        GROUP BY UPPER(SPLIT_PART(BTRIM(sitea_name), '-', 1))
+    ),
     ls_direct AS (
         SELECT DISTINCT ON (UPPER(BTRIM(link_id)))
             UPPER(BTRIM(link_id)) AS link_key,
@@ -103,10 +118,10 @@ FLOW_SQL = text(
 
         CASE
             WHEN sc.category_ne = 'Section Fiber' THEN 'Section Fiber'
-            WHEN sc.category_ne LIKE 'Section Fiber | %' THEN COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor, SUBSTRING(sc.category_ne FROM 17))
-            ELSE COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor)
+            WHEN sc.category_ne LIKE 'Section Fiber | %' THEN COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, tls_s1.vendor, tls_s2.vendor, mlb.vendor, SUBSTRING(sc.category_ne FROM 17))
+            ELSE COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, tls_s1.vendor, tls_s2.vendor, mlb.vendor)
         END AS vendor,
-        COALESCE(tl_s1.protocol, tl_s2.protocol, mlb.protocol, 'http') AS protocol,
+        COALESCE(tl_s1.protocol, tl_s2.protocol, tls_s1.protocol, tls_s2.protocol, mlb.protocol, 'http') AS protocol,
         COALESCE(ls.bandwidth, lsr.bandwidth, mlb.bandwidth) AS bandwidth,
         COALESCE(ls.planning_capacity, lsr.planning_capacity, mlb.planning_capacity) AS planning_capacity,
         COALESCE(ls.capacity, lsr.capacity, mlb.type) AS link_capacity,
@@ -117,10 +132,10 @@ FLOW_SQL = text(
         END AS media_type,
         COALESCE(ls.site_name_s1, lsr.site_name_s1, mlb.site_name_s1, sc.sitea_id) AS site_name_s1,
         COALESCE(ls.site_name_s2, lsr.site_name_s2, mlb.site_name_s2, sc.siteb_id) AS site_name_s2,
-        COALESCE(tl_s1.ip, mlb.site_name_s1_ip) AS site_name_s1_ip,
-        COALESCE(tl_s2.ip, mlb.site_name_s2_ip) AS site_name_s2_ip,
-        COALESCE(tl_s1.avail_port, mlb.site_name_s1_port) AS site_name_s1_port,
-        COALESCE(tl_s2.avail_port, mlb.site_name_s2_port) AS site_name_s2_port,
+        COALESCE(tl_s1.ip, tls_s1.ip, mlb.site_name_s1_ip) AS site_name_s1_ip,
+        COALESCE(tl_s2.ip, tls_s2.ip, mlb.site_name_s2_ip) AS site_name_s2_ip,
+        COALESCE(tl_s1.avail_port, tls_s1.avail_port, mlb.site_name_s1_port) AS site_name_s1_port,
+        COALESCE(tl_s2.avail_port, tls_s2.avail_port, mlb.site_name_s2_port) AS site_name_s2_port,
         COALESCE(ls.receive_signal_dbm_s1, lsr.receive_signal_dbm_s1, mlb.receive_signal_dbm_s1) AS receive_signal_dbm_s1,
         COALESCE(ls.tx_power_dbm_s1, lsr.tx_power_dbm_s1, mlb.tx_power_dbm_s1) AS tx_power_dbm_s1,
         COALESCE(ls.atpc_1_s1, lsr.atpc_1_s1, mlb.atpc_1_s1) AS atpc_1_s1
@@ -144,6 +159,10 @@ FLOW_SQL = text(
                 ELSE ''
             END
         ))) = tl_s2.link_key
+    LEFT JOIN tl_by_site tls_s1
+        ON tl_s1.ip IS NULL AND UPPER(BTRIM(COALESCE(sc.sitea_id, ''))) = tls_s1.site_key
+    LEFT JOIN tl_by_site tls_s2
+        ON tl_s2.ip IS NULL AND UPPER(BTRIM(COALESCE(sc.siteb_id, ''))) = tls_s2.site_key
     WHERE sc.is_active = true
       AND (
         :search = ''
@@ -153,6 +172,8 @@ FLOW_SQL = text(
         OR LOWER(COALESCE(sc.sitea_id, '')) LIKE LOWER(:like_search)
         OR LOWER(COALESCE(sc.siteb_id, '')) LIKE LOWER(:like_search)
         OR LOWER(COALESCE(sc.category_ne, '')) LIKE LOWER(:like_search)
+        OR LOWER(COALESCE(tl_s1.ip, tls_s1.ip, mlb.site_name_s1_ip, '')) LIKE LOWER(:like_search)
+        OR LOWER(COALESCE(tl_s2.ip, tls_s2.ip, mlb.site_name_s2_ip, '')) LIKE LOWER(:like_search)
       )
     ORDER BY
         sc.pop_site ASC,
@@ -166,27 +187,42 @@ FLOW_SQL = text(
 SINGLE_POP_SQL = text(
     """
     SELECT
-        MIN(id) AS id,
-        UPPER(SPLIT_PART(BTRIM(sitea_name), '-', 1)) AS base_site,
-        MIN(NULLIF(BTRIM(sitea_name), '')) AS sitea_name,
-        MIN(NULLIF(BTRIM(sitea_ip), '')) AS sitea_ip,
-        STRING_AGG(DISTINCT NULLIF(BTRIM(sitea_link_availability_port), ''), ', ') AS avail_port,
-        MIN(NULLIF(BTRIM(vendor), '')) AS vendor,
-        MIN(NULLIF(BTRIM(link_type), '')) AS link_type,
+        MIN(tl.id) AS id,
+        UPPER(SPLIT_PART(BTRIM(tl.sitea_name), '-', 1)) AS base_site,
+        MIN(NULLIF(BTRIM(tl.sitea_name), '')) AS sitea_name,
+        MIN(NULLIF(BTRIM(tl.sitea_ip), '')) AS sitea_ip,
+        STRING_AGG(DISTINCT NULLIF(BTRIM(tl.sitea_link_availability_port), ''), ', ') AS avail_port,
+        MIN(NULLIF(BTRIM(tl.vendor), '')) AS vendor,
+        MIN(NULLIF(BTRIM(tl.link_type), '')) AS link_type,
         CASE
-            WHEN BOOL_OR(LOWER(COALESCE(protocol, '')) = 'https') THEN 'https'
+            WHEN BOOL_OR(LOWER(COALESCE(tl.protocol, '')) = 'https') THEN 'https'
             ELSE 'http'
         END AS protocol
-    FROM mw_total_links
-    WHERE sitea_name IS NOT NULL
-      AND BTRIM(sitea_name) <> ''
+    FROM mw_total_links tl
+    WHERE tl.sitea_name IS NOT NULL
+      AND BTRIM(tl.sitea_name) <> ''
+      AND tl.sitea_ip IS NOT NULL
+      AND BTRIM(tl.sitea_ip) <> ''
       AND (
-        LOWER(COALESCE(sitea_name, '')) LIKE LOWER(:like_search)
-        OR LOWER(COALESCE(sitea_ip, '')) LIKE LOWER(:like_search)
+        (
+          :search <> ''
+          AND (
+            LOWER(COALESCE(tl.sitea_name, '')) LIKE LOWER(:like_search)
+            OR LOWER(COALESCE(tl.sitea_ip, '')) LIKE LOWER(:like_search)
+          )
+        )
+        OR (
+          :search = ''
+          AND EXISTS (
+            SELECT 1 FROM site_dependencies sd
+            WHERE UPPER(BTRIM(sd.site_id)) = UPPER(SPLIT_PART(BTRIM(tl.sitea_name), '-', 1))
+              AND UPPER(BTRIM(COALESCE(sd.pop_site, ''))) = UPPER(BTRIM(sd.site_id))
+          )
+        )
       )
-    GROUP BY UPPER(SPLIT_PART(BTRIM(sitea_name), '-', 1))
+    GROUP BY UPPER(SPLIT_PART(BTRIM(tl.sitea_name), '-', 1))
     ORDER BY base_site ASC
-    LIMIT 30
+    LIMIT 300
     """
 )
 
@@ -369,56 +405,58 @@ def get_link_level(
             }
         )
 
-    # Also include Single POP / standalone IDU devices from mw_total_links when searching
-    if clean_search:
-        single_rows = db.execute(
-            SINGLE_POP_SQL,
-            {"like_search": f"%{clean_search}%"},
-        ).mappings().all()
+    # Also include Single POP / standalone IDU devices from mw_total_links
+    single_rows = db.execute(
+        SINGLE_POP_SQL,
+        {
+            "search": clean_search,
+            "like_search": f"%{clean_search}%",
+        },
+    ).mappings().all()
 
-        for srow in single_rows:
-            base_site = (srow["base_site"] or "").strip().upper()
-            if not base_site or base_site in seen_sites:
-                continue
-            seen_sites.add(base_site)
-            ip = srow["sitea_ip"]
-            proto = srow["protocol"] or "http"
-            items.append(
-                {
-                    "id": -int(srow["id"]),
-                    "site_id": base_site,
-                    "label": base_site,
-                    "link_id": f"{base_site}-SINGLE-POP",
-                    "pop_site": base_site,
-                    "parent_site": base_site,
-                    "connectivity_label": "Single POP",
-                    "depth": 0,
-                    "dependency": "0",
-                    "category_ne": "Single POP (No MW Link)",
-                    "sitea_id": base_site,
-                    "siteb_id": None,
-                    "vendor": srow["vendor"],
-                    "media_type": "Single POP",
-                    "status": "Single POP (IDU Only)",
-                    "capacity": srow["link_type"] or "Single POP",
-                    "bandwidth": None,
-                    "planning_capacity": None,
-                    "protocol": proto,
-                    "site_name_s1": srow["sitea_name"] or base_site,
-                    "site_name_s2": None,
-                    "site_name_s1_ip": ip,
-                    "site_name_s2_ip": None,
-                    "site_name_s1_port": srow["avail_port"],
-                    "site_name_s2_port": None,
-                    "management_ip": ip,
-                    "ping_ip": ip,
-                    "login_url": build_login_url(ip, proto),
-                    "receive_signal_dbm_s1": None,
-                    "tx_power_dbm_s1": None,
-                    "atpc_1_s1": None,
-                    "is_single_pop": True,
-                }
-            )
+    for srow in single_rows:
+        base_site = (srow["base_site"] or "").strip().upper()
+        if not base_site or base_site in seen_sites:
+            continue
+        seen_sites.add(base_site)
+        ip = srow["sitea_ip"]
+        proto = srow["protocol"] or "http"
+        items.append(
+            {
+                "id": -int(srow["id"]),
+                "site_id": base_site,
+                "label": base_site,
+                "link_id": f"{base_site}-SINGLE-POP",
+                "pop_site": base_site,
+                "parent_site": base_site,
+                "connectivity_label": "Single POP",
+                "depth": 0,
+                "dependency": "0",
+                "category_ne": "Single POP (No MW Link)",
+                "sitea_id": base_site,
+                "siteb_id": None,
+                "vendor": srow["vendor"],
+                "media_type": "Single POP",
+                "status": "Single POP (IDU Only)",
+                "capacity": srow["link_type"] or "Single POP",
+                "bandwidth": None,
+                "planning_capacity": None,
+                "protocol": proto,
+                "site_name_s1": srow["sitea_name"] or base_site,
+                "site_name_s2": None,
+                "site_name_s1_ip": ip,
+                "site_name_s2_ip": None,
+                "site_name_s1_port": srow["avail_port"],
+                "site_name_s2_port": None,
+                "management_ip": ip,
+                "ping_ip": ip,
+                "login_url": build_login_url(ip, proto),
+                "receive_signal_dbm_s1": None,
+                "tx_power_dbm_s1": None,
+                "atpc_1_s1": None,
+                "is_single_pop": True,
+            }
+        )
 
     return {
         "total": len(items),
