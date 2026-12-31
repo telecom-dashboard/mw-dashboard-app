@@ -38,7 +38,9 @@ const tableOptions = [
   { value: "users", label: "Users" },
   { value: "site_connectivity", label: "Site Connectivity" },
   { value: "client_pages", label: "Client Pages" },
-  { value: "microwave_link_budgets", label: "Microwave Link Budgets" },
+  { value: "mw_link_summaries", label: "Link Summary" },
+  { value: "mw_total_links", label: "MW Total Link" },
+  { value: "microwave_link_budgets", label: "Microwave Link Budgets (Legacy)" },
 ];
 
 const tableColumns = [

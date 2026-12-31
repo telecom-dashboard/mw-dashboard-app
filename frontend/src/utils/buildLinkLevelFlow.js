@@ -29,10 +29,14 @@ const pickFirstValue = (...values) => {
   return "-";
 };
 
-const getVendorKey = (vendor = "", status = "") => {
+const getVendorKey = (vendor = "", status = "", mediaType = "") => {
   const v = String(vendor || "").trim().toUpperCase();
   const s = String(status || "").trim().toUpperCase();
+  const m = String(mediaType || "").trim().toUpperCase();
 
+  if (v.includes("FIBER") || m.includes("SECTION FIBER") || m === "FIBER") {
+    return "SECTION_FIBER";
+  }
   if (s.includes("PLANNED")) return "PLANNED";
   if (v.includes("NEC")) return "NEC";
   if (v.includes("ZTE")) return "ZTE";
@@ -53,6 +57,8 @@ const getEdgeStyleByVendor = (vendorKey) => {
       return { stroke: "#FF4D4F", strokeWidth: 2, strokeDasharray: "5 4" };
     case "PLANNED":
       return { stroke: "#2F5597", strokeWidth: 2, strokeDasharray: "2 5" };
+    case "SECTION_FIBER":
+      return { stroke: "#1E293B", strokeWidth: 2, strokeDasharray: "6 4" };
     default:
       return { stroke: "#94A3B8", strokeWidth: 2 };
   }
@@ -191,7 +197,7 @@ function buildBranchGraph(groupRows, popSite) {
 
     if (!childSite || childSite === popKey) return;
 
-    const vendorKey = getVendorKey(row.vendor, row.status);
+    const vendorKey = getVendorKey(row.vendor, row.status, row.media_type);
     const existing = recordBySite.get(childSite);
 
     const normalizedRecord = {
@@ -511,8 +517,20 @@ export function buildLinkLevelFlow(rows = []) {
     const popChildRecords = graph.firstLevelChildren
       .map((childKey) => graph.recordBySite.get(childKey))
       .filter(Boolean);
+    const singlePopRow =
+      (groupedByPop[popSite] || []).find((r) => r?.is_single_pop) || null;
+    const singlePopIncoming = singlePopRow
+      ? {
+          ...singlePopRow,
+          vendorKey: getVendorKey(
+            singlePopRow.vendor,
+            singlePopRow.status,
+            singlePopRow.media_type
+          ),
+        }
+      : null;
     const { siteIdus: popSiteIdus, uniqueIduIpCount: popUniqueIduIpCount } =
-      buildSiteIdus(popSite, null, popChildRecords);
+      buildSiteIdus(popSite, singlePopIncoming, popChildRecords);
 
     const firstPopIdu = popSiteIdus[0] || null;
     const uniquePopVendors = [

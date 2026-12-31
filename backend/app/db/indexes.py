@@ -27,6 +27,10 @@ INDEX_STATEMENTS = [
         "END "
         "WHERE protocol IS NULL OR BTRIM(protocol) = ''"
     ),
+    # MW Link Summary lookup indexes
+    "CREATE INDEX IF NOT EXISTS ix_mw_link_summaries_link_id ON mw_link_summaries (link_id)",
+    "CREATE INDEX IF NOT EXISTS ix_mw_link_summaries_revise ON mw_link_summaries (revise)",
+    "CREATE INDEX IF NOT EXISTS ix_mw_link_summaries_status_vendor ON mw_link_summaries (status, vendor)",
 ]
 
 

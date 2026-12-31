@@ -12,6 +12,8 @@ from app.models.site_connectivity import SiteConnectivity
 from app.models.user import User
 from app.routers.auth import require_admin, require_client_or_admin
 from app.models.microwave_link_budget import MicrowaveLinkBudget
+from app.models.mw_link_summary import MwLinkSummary
+from app.models.mw_total_link import MwTotalLink
 from app.schemas.client_page import ClientPageCreate, ClientPageRead, ClientPageUpdate
 from app.utils.audit import create_audit_log
 
@@ -30,9 +32,11 @@ def get_db():
 
 
 ALLOWED_TABLE_MODELS = {
-    "microwave_link_budgets": MicrowaveLinkBudget,
+    "mw_link_summaries": MwLinkSummary,
+    "mw_total_links": MwTotalLink,
     "site_connectivity": SiteConnectivity,
     "site_dependencies": SiteDependency,
+    "microwave_link_budgets": MicrowaveLinkBudget,
 }
 
 BLOCKED_TABLES = {"users", "audit_logs"}

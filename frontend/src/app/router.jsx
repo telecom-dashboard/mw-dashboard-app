@@ -1,5 +1,5 @@
 import { Suspense, lazy } from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import ProtectedRoute from "../components/layout/ProtectedRoute";
 import AdminLayout from "../components/layout/AdminLayout";
@@ -9,8 +9,8 @@ import LoginPage from "../pages/LoginPage";
 import UnauthorizedPage from "../pages/UnauthorizedPage";
 
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard"));
-const AdminMicrowaveLinkBudgetPage = lazy(() =>
-  import("../pages/admin/AdminMicrowaveLinkBudgetPage")
+const AdminMwLinkSummaryPage = lazy(() =>
+  import("../pages/admin/AdminMwLinkSummaryPage")
 );
 const AdminMwTotalLinkPage = lazy(() =>
   import("../pages/admin/AdminMwTotalLinkPage")
@@ -82,8 +82,12 @@ const router = createBrowserRouter([
       { path: "protection-links", element: withSuspense(<ProtectionCheckPage />) },
       { path: "site-issue-upload", element: withSuspense(<AdminTrackerUploadPage />) },
       {
+        path: "link-summary",
+        element: withSuspense(<AdminMwLinkSummaryPage />),
+      },
+      {
         path: "microwave-link-budgets",
-        element: withSuspense(<AdminMicrowaveLinkBudgetPage />),
+        element: <Navigate to="/admin/link-summary" replace />,
       },
       {
         path: "mw-total-links",
