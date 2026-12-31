@@ -51,6 +51,7 @@ FLOW_SQL = text(
     ls_direct AS (
         SELECT DISTINCT ON (UPPER(BTRIM(link_id)))
             UPPER(BTRIM(link_id)) AS link_key,
+            link_id,
             vendor,
             bandwidth,
             planning_capacity,

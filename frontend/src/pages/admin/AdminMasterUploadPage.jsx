@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
@@ -37,6 +38,7 @@ const formatTimestamp = (iso) => {
 const formatNumber = (val) => Number(val || 0).toLocaleString();
 
 export default function AdminMasterUploadPage() {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
 
@@ -114,6 +116,7 @@ export default function AdminMasterUploadPage() {
     try {
       const data = await applyMasterUpload({ mwLevelFile, mwTotalLinkFile });
       setSyncResult(data);
+      queryClient.invalidateQueries();
       if (data?.status) {
         setStatus(data.status);
       } else {
