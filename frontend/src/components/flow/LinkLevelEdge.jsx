@@ -7,7 +7,17 @@ import {
 
 import { useTheme } from "../../context/ThemeContext";
 
-function getVendorStroke(vendor = "", isDark = false) {
+function isSectionFiberEdge(vendor = "", vendorKey = "") {
+  const v = String(vendor || "").trim().toUpperCase();
+  const vk = String(vendorKey || "").trim().toUpperCase();
+  return vk === "SECTION_FIBER" || v.includes("FIBER");
+}
+
+function getVendorStroke(vendor = "", vendorKey = "", isDark = false) {
+  if (isSectionFiberEdge(vendor, vendorKey)) {
+    return isDark ? "#FB923C" : "#C55A11";
+  }
+
   const key = String(vendor).trim().toUpperCase();
 
   if (isDark) {
@@ -43,7 +53,11 @@ function getVendorStroke(vendor = "", isDark = false) {
   }
 }
 
-function getVendorLineStyle(vendor = "") {
+function getVendorLineStyle(vendor = "", vendorKey = "") {
+  if (isSectionFiberEdge(vendor, vendorKey)) {
+    return "6 4";
+  }
+
   const key = String(vendor).trim().toUpperCase();
 
   switch (key) {
@@ -76,14 +90,16 @@ function LinkLevelEdge({
 }) {
   const { isDark } = useTheme();
   const vendor = data?.vendor || "";
+  const vendorKey = data?.vendorKey || "";
+  const sectionFiber = isSectionFiberEdge(vendor, vendorKey);
   const rslS1 = showValue(data?.rslS1);
   const showRslLabel = !!data?.showRslLabel;
 
   const isPathHighlighted = !!data?.isPathHighlighted;
   const isEdgeSelected = selected || isPathHighlighted;
 
-  const normalStroke = getVendorStroke(vendor, isDark);
-  const dashArray = getVendorLineStyle(vendor);
+  const normalStroke = getVendorStroke(vendor, vendorKey, isDark);
+  const dashArray = getVendorLineStyle(vendor, vendorKey);
 
   const [edgePath] = getSmoothStepPath({
     sourceX,
@@ -102,7 +118,7 @@ function LinkLevelEdge({
         ? "#F8FAFC"
         : "#111827"
       : normalStroke,
-    strokeWidth: isEdgeSelected ? 3.4 : 2.1,
+    strokeWidth: isEdgeSelected ? 3.5 : sectionFiber ? 2.5 : 2.1,
     strokeDasharray: dashArray,
     opacity: 1,
     transition: "all 0.2s ease",
@@ -113,14 +129,29 @@ function LinkLevelEdge({
       : "none",
   };
 
-  const labelX = targetX > sourceX ? targetX - 45 : targetX + 16;
+  const labelX = targetX > sourceX ? targetX - 54 : targetX + 24;
   const labelY = targetY - 14;
 
   return (
     <>
       <BaseEdge id={id} path={edgePath} style={computedStyle} />
 
-      {showRslLabel && (
+      {sectionFiber && (
+        <EdgeLabelRenderer>
+          <div
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-dashed border-[#C55A11]/70 bg-[#FFF7ED]/95 px-2 py-0.5 text-[9px] font-bold tracking-wide text-[#9A3412] shadow-sm dark:border-[#FB923C]/80 dark:bg-[#431407]/95 dark:text-[#FDBA74]"
+            style={{
+              left: `${labelX}px`,
+              top: `${labelY}px`,
+              whiteSpace: "nowrap",
+            }}
+          >
+            Section Fiber
+          </div>
+        </EdgeLabelRenderer>
+      )}
+
+      {!sectionFiber && showRslLabel && (
         <EdgeLabelRenderer>
           <div
             className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 text-[8px] leading-tight text-slate-600 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300"

@@ -52,6 +52,14 @@ function getNodeStyle(vendorKey, isPop) {
           "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
         boxClass: "border-[#2F5597] border-dotted dark:border-[#818CF8]",
       };
+    case "SECTION_FIBER":
+      return {
+        headerClass:
+          "bg-[#C55A11] text-white border-[#9A3412] dark:bg-[#B45309] dark:text-[#FEF3C7] dark:border-[#FB923C]",
+        bodyClass:
+          "bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300",
+        boxClass: "border-[#C55A11] border-dashed dark:border-[#FB923C]",
+      };
     default:
       return {
         headerClass:

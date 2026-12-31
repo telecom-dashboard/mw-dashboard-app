@@ -58,7 +58,7 @@ const getEdgeStyleByVendor = (vendorKey) => {
     case "PLANNED":
       return { stroke: "#2F5597", strokeWidth: 2, strokeDasharray: "2 5" };
     case "SECTION_FIBER":
-      return { stroke: "#1E293B", strokeWidth: 2, strokeDasharray: "6 4" };
+      return { stroke: "#C55A11", strokeWidth: 2.5, strokeDasharray: "6 4" };
     default:
       return { stroke: "#94A3B8", strokeWidth: 2 };
   }

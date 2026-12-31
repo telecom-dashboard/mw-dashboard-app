@@ -36,8 +36,11 @@ export default function LinkLevelLegend({ onHide }) {
             <div className="border border-dashed border-[#FF4D4F] bg-white px-1.5 py-1 text-center text-[9px] font-semibold text-slate-900 dark:border-[#F87171] dark:bg-[#450A0A] dark:text-[#FECACA]">
               SIAE
             </div>
-            <div className="col-span-2 border border-dotted border-[#2F5597] bg-white px-1.5 py-1 text-center text-[9px] font-semibold text-slate-900 dark:border-[#818CF8] dark:bg-[#172554] dark:text-[#DBEAFE]">
+            <div className="border border-dotted border-[#2F5597] bg-white px-1.5 py-1 text-center text-[9px] font-semibold text-slate-900 dark:border-[#818CF8] dark:bg-[#172554] dark:text-[#DBEAFE]">
               Planned
+            </div>
+            <div className="border border-dashed border-[#9A3412] bg-[#C55A11] px-1.5 py-1 text-center text-[9px] font-semibold text-white dark:border-[#FB923C] dark:bg-[#B45309] dark:text-[#FEF3C7]">
+              Section Fiber
             </div>
           </div>
         </div>
@@ -81,6 +84,17 @@ export default function LinkLevelLegend({ onHide }) {
                 }}
               />
               Planned
+            </div>
+            <div className="flex items-center gap-1.5 text-[9px] text-slate-700 dark:text-slate-300">
+              <span
+                className="inline-block h-[2.5px] w-6"
+                style={{
+                  backgroundImage: isDark
+                    ? "repeating-linear-gradient(to right, #FB923C 0, #FB923C 5px, transparent 5px, transparent 8px)"
+                    : "repeating-linear-gradient(to right, #C55A11 0, #C55A11 5px, transparent 5px, transparent 8px)",
+                }}
+              />
+              Section Fiber
             </div>
           </div>
         </div>
