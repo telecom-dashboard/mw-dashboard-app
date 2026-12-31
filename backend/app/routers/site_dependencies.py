@@ -287,118 +287,119 @@ async def import_site_dependencies_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin),
 ):
-    if not file.filename.endswith((".xlsx", ".xls")):
+    from openpyxl import load_workbook
+    from app.services.master_upload_service import (
+        _find_sheet_name,
+        _parse_dependent_site_sheet,
+    )
+
+    filename = (file.filename or "").lower()
+    if not filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Only Excel files are allowed")
 
     content = await file.read()
 
     try:
-        df = pd.read_excel(io.BytesIO(content))
-        df.columns = [str(col).strip() for col in df.columns]
-        df = normalize_import_dataframe_columns(df)
+        wb = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        sheetnames = list(wb.sheetnames)
+        target_sheet = (
+            _find_sheet_name(
+                sheetnames,
+                ("Dependent site", "Dependent Site", "Site Dependencies", "Site Dependency"),
+            )
+            or sheetnames[0]
+        )
+        ws = wb[target_sheet]
+
+        header_row = next(ws.iter_rows(values_only=True), None)
+        if not header_row:
+            wb.close()
+            raise HTTPException(status_code=400, detail="Excel sheet is empty")
+
+        headers_lower = {
+            str(h).strip().lower() for h in header_row if h is not None and str(h).strip()
+        }
+        if not ({"site id", "site_id"} & headers_lower):
+            wb.close()
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Missing required column 'Site ID' in sheet '{target_sheet}'. "
+                    f"Expected the 5 Dependent site columns: Site ID, FE, "
+                    f"Site existed or not in MW Protection Path, Child Site ID, POP Site."
+                ),
+            )
+
+        records = _parse_dependent_site_sheet(ws)
+        wb.close()
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(
             status_code=400,
             detail=f"Failed to read Excel file: {str(exc)}",
         ) from exc
 
-    missing_columns = [
-        column
-        for column in SITE_DEPENDENCY_COLUMN_MAP
-        if column not in df.columns and column not in OPTIONAL_IMPORT_COLUMNS
-    ]
-    if missing_columns:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"Missing columns in Excel: {missing_columns}. "
-                f"Found columns: {list(df.columns)}"
-            ),
-        )
-
-    created = 0
-    updated = 0
-    errors = []
-
-    imported_items = []
-
-    for index, row in df.iterrows():
-        try:
-            payload = {}
-            for excel_column, db_column in SITE_DEPENDENCY_COLUMN_MAP.items():
-                value = row.get(excel_column) if excel_column in df.columns else None
-                payload[db_column] = (
-                    to_bool(value)
-                    if db_column == "existed_in_mw_protection_path"
-                    else clean_value(value)
-                )
-
-            site_id = payload.get("site_id")
-            if not site_id:
-                errors.append(f"Row {index + 2}: Site ID is required")
-                continue
-
-            existing = (
-                db.query(SiteDependency)
-                .filter(SiteDependency.site_id == site_id)
-                .first()
-            )
-
-            if existing:
-                for key, value in payload.items():
-                    setattr(existing, key, value)
-                updated += 1
-                imported_items.append(existing)
-            else:
-                item = SiteDependency(**payload)
-                db.add(item)
-                created += 1
-                imported_items.append(item)
-        except Exception as exc:
-            errors.append(f"Row {index + 2}: {repr(exc)}")
-
-    if created == 0 and updated == 0:
+    if not records:
         raise HTTPException(
             status_code=400,
             detail={
-                "message": "No rows were imported",
-                "found_columns": list(df.columns),
-                "errors": errors,
+                "message": f"No valid Site Dependency rows found in sheet '{target_sheet}'",
+                "errors": [],
             },
         )
 
+    existing_keys = {
+        (r[0] or "").strip().upper()
+        for r in db.query(SiteDependency.site_id).all()
+        if r[0]
+    }
+    incoming_keys = {
+        (r["site_id"] or "").strip().upper()
+        for r in records
+        if r.get("site_id")
+    }
+    created = len(incoming_keys - existing_keys)
+    updated = len(incoming_keys & existing_keys)
+    removed = len(existing_keys - incoming_keys)
+
     try:
-        db.flush()
-        imported_ids = [item.id for item in imported_items if item.id is not None]
+        db.query(SiteDependency).delete(synchronize_session=False)
+        db.bulk_insert_mappings(SiteDependency, records)
+        create_audit_log(
+            db,
+            table_name="site_dependencies",
+            record_id=0,
+            action="import",
+            current_user=current_user,
+            new_values={
+                "filename": file.filename,
+                "sheet": target_sheet,
+                "total_synced": len(records),
+                "created": created,
+                "updated": updated,
+                "removed": removed,
+            },
+        )
         db.commit()
     except Exception as exc:
         db.rollback()
         raise HTTPException(
             status_code=400,
-            detail=f"Failed to save imported rows: {str(exc)}",
+            detail=f"Failed to sync Site Dependency rows: {str(exc)}",
         ) from exc
 
-    create_audit_log(
-        db,
-        table_name="site_dependencies",
-        record_id=0,
-        action="import",
-        current_user=current_user,
-        new_values={
-            "filename": file.filename,
-            "created": created,
-            "updated": updated,
-            "imported_ids": imported_ids,
-            "errors": errors,
-        },
-    )
-    db.commit()
-
     return {
-        "message": "Import finished",
+        "message": (
+            f"Auto-synced {len(records):,} Site Dependency rows from '{target_sheet}' "
+            f"(New: {created:,}, Updated: {updated:,}, Removed: {removed:,})"
+        ),
+        "sheet": target_sheet,
+        "total_synced": len(records),
         "created": created,
         "updated": updated,
-        "errors": errors,
+        "removed": removed,
+        "errors": [],
     }
 
 

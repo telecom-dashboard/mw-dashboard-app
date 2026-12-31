@@ -288,7 +288,9 @@ function AdminSiteDependencyPage() {
       setPage(1);
 
       const errorCount = result?.errors?.length || 0;
-      const message = `Import done. Created: ${result.created}, Updated: ${result.updated}, Errors: ${errorCount}`;
+      const message =
+        result?.message ||
+        `Import done. Created: ${result.created}, Updated: ${result.updated}, Errors: ${errorCount}`;
       showToast(message, errorCount > 0 ? "error" : "success");
     } catch (err) {
       console.error("Failed to import site dependencies", err?.response?.data || err);

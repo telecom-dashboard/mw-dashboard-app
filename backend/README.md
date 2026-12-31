@@ -33,6 +33,7 @@ FastAPI + SQLAlchemy + PostgreSQL 16 backend for the MW Dashboard App, Link Leve
 - **Link Summary (`app/routers/mw_link_summaries.py`)**: `/api/mw-link-summaries` — Full CRUD, `status`/`vendor`/`media_type` filters (including `Dismantled`), `/summary` KPIs, Excel export/template, and 60-column `Link summary` bulk import.
 - **MW Total Link (`app/routers/mw_total_links.py`)**: `/api/mw-total-links` — Full CRUD, `vendor`/`link_type`/`protocol` filters, `/summary` KPIs, Excel export/template, and `Total Link` bulk import with auto-derived `Protocol` (`https` vs `http`).
 - **Site Connectivity (`app/routers/site_connectivity.py`)**: `POST /api/site-connectivity/import` — Accepts both already-unpivoted templates and raw `MW Level report` Excel files (auto-detecting `"Site connectivity"` sheet, auto-unpivoting `1st Site`..`40th Site`, and extracting `"Section Fiber"` hops from `"Link Level"` sheet when present).
+- **Site Dependency (`app/routers/site_dependencies.py`)**: `POST /api/site-dependencies/import/excel` — Accepts raw `MW Level report` Excel files directly (auto-detecting `"Dependent site"` sheet, keeping the 5 columns `Site ID`, `FE`, `Site existed or not in MW Protection Path`, `Child Site ID`, `POP Site`, ignoring extra columns, and running fast atomic full-replace sync).
 
 ## Link Level & Live Ping / Path Trace APIs
 
