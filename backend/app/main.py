@@ -14,6 +14,7 @@ from app.routers import (
     microwave_link_budgets,
     mw_total_links,
     mw_link_summaries,
+    master_upload,
     client_pages,
     site_dependencies,
     site_connectivity,
@@ -52,6 +53,7 @@ app.include_router(tools.router, prefix=API_PREFIX)
 app.include_router(microwave_link_budgets.router, prefix=API_PREFIX)
 app.include_router(mw_total_links.router, prefix=API_PREFIX)
 app.include_router(mw_link_summaries.router, prefix=API_PREFIX)
+app.include_router(master_upload.router, prefix=API_PREFIX)
 app.include_router(client_pages.router, prefix=API_PREFIX)
 app.include_router(site_dependencies.router, prefix=API_PREFIX)
 app.include_router(site_connectivity.router, prefix=API_PREFIX)

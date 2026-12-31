@@ -100,13 +100,20 @@ FLOW_SQL = text(
         sc.child_site_name,
         sc.is_active,
 
-        COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor) AS vendor,
+        CASE
+            WHEN sc.category_ne = 'Section Fiber' THEN 'Section Fiber'
+            WHEN sc.category_ne LIKE 'Section Fiber | %' THEN COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor, SUBSTRING(sc.category_ne FROM 17))
+            ELSE COALESCE(ls.vendor, lsr.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor)
+        END AS vendor,
         COALESCE(tl_s1.protocol, tl_s2.protocol, mlb.protocol, 'http') AS protocol,
         COALESCE(ls.bandwidth, lsr.bandwidth, mlb.bandwidth) AS bandwidth,
         COALESCE(ls.planning_capacity, lsr.planning_capacity, mlb.planning_capacity) AS planning_capacity,
         COALESCE(ls.capacity, lsr.capacity, mlb.type) AS link_capacity,
         COALESCE(ls.status, lsr.status, mlb.status) AS status,
-        COALESCE(ls.media_type, lsr.media_type, mlb.media_type) AS media_type,
+        CASE
+            WHEN sc.category_ne = 'Section Fiber' THEN 'Section Fiber'
+            ELSE COALESCE(ls.media_type, lsr.media_type, mlb.media_type)
+        END AS media_type,
         COALESCE(ls.site_name_s1, lsr.site_name_s1, mlb.site_name_s1, sc.sitea_id) AS site_name_s1,
         COALESCE(ls.site_name_s2, lsr.site_name_s2, mlb.site_name_s2, sc.siteb_id) AS site_name_s2,
         COALESCE(tl_s1.ip, mlb.site_name_s1_ip) AS site_name_s1_ip,
@@ -215,7 +222,11 @@ VIEW_SQL = text(
         COALESCE(ls.radio_file_name_s1, mlb.radio_file_name_s1) AS radio_file_name_s1,
         COALESCE(ls.atpc_1_s1, mlb.atpc_1_s1) AS atpc_1_s1,
         COALESCE(ls.tx_power_dbm_s1, mlb.tx_power_dbm_s1) AS tx_power_dbm_s1,
-        COALESCE(ls.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor) AS vendor,
+        CASE
+            WHEN sc.category_ne = 'Section Fiber' THEN 'Section Fiber'
+            WHEN sc.category_ne LIKE 'Section Fiber | %' THEN COALESCE(ls.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor, SUBSTRING(sc.category_ne FROM 17))
+            ELSE COALESCE(ls.vendor, tl_s1.vendor, tl_s2.vendor, mlb.vendor)
+        END AS vendor,
         COALESCE(ls.site_name_s1, mlb.site_name_s1, sc.sitea_id) AS site_name_s1,
         COALESCE(ls.site_name_s2, mlb.site_name_s2, sc.siteb_id) AS site_name_s2,
         COALESCE(ls.revise, mlb.revise) AS revise,
@@ -239,7 +250,10 @@ VIEW_SQL = text(
         COALESCE(ls.design_frequency_1_s1, mlb.design_frequency_1_s1) AS design_frequency_1_s1,
         COALESCE(ls.design_frequency_1_s2, mlb.design_frequency_1_s2) AS design_frequency_1_s2,
         COALESCE(ls.status, mlb.status) AS status,
-        COALESCE(ls.media_type, mlb.media_type) AS media_type,
+        CASE
+            WHEN sc.category_ne = 'Section Fiber' THEN 'Section Fiber'
+            ELSE COALESCE(ls.media_type, mlb.media_type)
+        END AS media_type,
         COALESCE(ls.tr_antenna_diameter_s1, mlb.tr_antenna_diameter_s1) AS tr_antenna_diameter_s1,
         COALESCE(ls.tr_antenna_diameter_s2, mlb.tr_antenna_diameter_s2) AS tr_antenna_diameter_s2,
         COALESCE(ls.tr_antenna_height_s1, mlb.tr_antenna_height_s1) AS tr_antenna_height_s1,

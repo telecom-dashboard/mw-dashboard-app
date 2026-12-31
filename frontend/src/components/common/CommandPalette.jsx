@@ -27,6 +27,7 @@ const ADMIN_PAGES = [
   { id: "p-prot", label: "Protection Links", subtitle: "POP-to-POP Protection Topology", path: "/admin/protection-links", icon: Shield },
   { id: "p-util", label: "Utilization Check", subtitle: "All Radio Links + Vendor Breakdown", path: "/admin/utilization-check", icon: Activity },
   { id: "p-issue", label: "Site Issue Check", subtitle: "5-Tracker Instant Site Lookup", path: "/admin/site-issue-check", icon: SearchCheck },
+  { id: "p-master-upload", label: "Master Network Upload", subtitle: "One-Click MW Level & Total Link Sync", path: "/admin/master-upload", icon: Upload },
   { id: "p-link-summary", label: "Link Summary", subtitle: "Network Data (60 Cols)", path: "/admin/link-summary", icon: Radio },
   { id: "p-total-link", label: "MW Total Link", subtitle: "Network Data (IP, Port & Protocol)", path: "/admin/mw-total-links", icon: Database },
   { id: "p-conn", label: "Site Connectivity", subtitle: "Network Data", path: "/admin/site-connectivity", icon: Database },

@@ -34,6 +34,9 @@ const AdminClientPageBuilder = lazy(() =>
 const AdminTrackerUploadPage = lazy(() =>
   import("../pages/admin/AdminTrackerUploadPage")
 );
+const AdminMasterUploadPage = lazy(() =>
+  import("../pages/admin/AdminMasterUploadPage")
+);
 
 const ClientHomePage = lazy(() => import("../pages/client/ClientHomePage"));
 const ClientDynamicPage = lazy(() =>
@@ -81,6 +84,10 @@ const router = createBrowserRouter([
       { path: "utilization-check", element: withSuspense(<UtilizationCheckPage />) },
       { path: "protection-links", element: withSuspense(<ProtectionCheckPage />) },
       { path: "site-issue-upload", element: withSuspense(<AdminTrackerUploadPage />) },
+      {
+        path: "master-upload",
+        element: withSuspense(<AdminMasterUploadPage />),
+      },
       {
         path: "link-summary",
         element: withSuspense(<AdminMwLinkSummaryPage />),
